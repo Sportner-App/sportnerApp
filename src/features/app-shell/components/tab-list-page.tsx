@@ -8,7 +8,10 @@ import { AppScreen } from "@/components/app-screen";
 import { LinearRefreshBar } from "@/components/linear-refresh-bar";
 import { brandRefreshControl } from "@/components/refresh-control";
 import { TAB_BAR_CLEARANCE } from "@/constants/tabs";
-import { restoreTabBar, shrinkTabBar } from "@/utils/tab-bar-scroll";
+import {
+  createTabBarScrollTracker,
+  restoreTabBar,
+} from "@/utils/tab-bar-scroll";
 import { TabScreenHeader, type TabHeaderAction } from "./tab-screen-header";
 
 type TabListPageProps<T> = {
@@ -87,6 +90,7 @@ export function TabListPage<T>({
   const sidePadding = edgeToEdge ? 0 : SIDE_PADDING;
   // Kaydırırken ekrandan çıkılırsa tab bar küçük kalmasın.
   useEffect(() => () => restoreTabBar(), []);
+  const trackTabBarScroll = useMemo(createTabBarScrollTracker, []);
 
   // FlashList `onEndReached`'i liste sonunda yalnızca veri değişince yeniden
   // tetikler. Çağrı o an yok sayıldıysa (başka istek sürüyordu) ya da istek
@@ -167,12 +171,7 @@ export function TabListPage<T>({
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         {...(withTabBar
-          ? {
-              onScrollBeginDrag: shrinkTabBar,
-              onMomentumScrollBegin: shrinkTabBar,
-              onScrollEndDrag: () => restoreTabBar(150),
-              onMomentumScrollEnd: () => restoreTabBar(),
-            }
+          ? { onScroll: trackTabBarScroll, scrollEventThrottle: 16 }
           : null)}
       />
       {children}

@@ -19,7 +19,7 @@ import { useAppTour, useSession } from "@/contexts";
 import { useRequireAuth } from "@/features/auth/hooks/use-require-auth";
 import { getMyProfile } from "@/features/profile/services/profile-service";
 import type { UserProfile } from "@/features/profile/types";
-import { tabBarShrink } from "@/utils/tab-bar-scroll";
+import { restoreTabBar, tabBarShrink } from "@/utils/tab-bar-scroll";
 import { Avatar } from "@/components/avatar";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -172,6 +172,12 @@ function TabButton({
 }
 
 export function GlassTabBar({ state, navigation }: BottomTabBarProps) {
+  // Sekme hangi yolla değişirse değişsin (dokunma, deep link, bildirim)
+  // yeni sekmeye küçük bar'la girilmesin.
+  useEffect(() => {
+    restoreTabBar();
+  }, [state.index]);
+
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useSession();

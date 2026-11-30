@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   Platform,
   ScrollView,
@@ -19,7 +19,10 @@ import {
   useKeyboardToolbarVisible,
 } from "@/hooks/use-keyboard-toolbar-visible";
 import type { AppScreenProps } from "@/types/components";
-import { restoreTabBar, shrinkTabBar } from "@/utils/tab-bar-scroll";
+import {
+  createTabBarScrollTracker,
+  restoreTabBar,
+} from "@/utils/tab-bar-scroll";
 
 export function AppScreen({
   children,
@@ -47,15 +50,9 @@ export function AppScreen({
   const insets = useSafeAreaInsets();
   const bottomPad = withTabBar ? TAB_BAR_CLEARANCE + 16 : 32;
   // Scroll sırasında tab bar'ı küçült; yalnızca bar'ın görünür olduğu ekranlarda.
-  const tabBarScrollProps = withTabBar
-    ? {
-        onScrollBeginDrag: shrinkTabBar,
-        onMomentumScrollBegin: shrinkTabBar,
-        // Parmak kalkınca momentum gelebilir; kısa gecikme onu beklemek için.
-        onScrollEndDrag: () => restoreTabBar(150),
-        onMomentumScrollEnd: () => restoreTabBar(),
-      }
-    : null;
+  const trackTabBarScroll = useMemo(createTabBarScrollTracker, []);
+  // Tab bar için onScroll 16 ms'de bir geliyor; liste sonu denetimi eskisi gibi seyrek kalsın.
+  const lastEndCheckRef = useRef(0);
 
   useEffect(() => {
     if (!withTabBar) {
@@ -65,18 +62,24 @@ export function AppScreen({
     return () => restoreTabBar();
   }, [withTabBar]);
 
-  const handleScroll = onEndReached
-    ? (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-        const { layoutMeasurement, contentOffset, contentSize } =
-          event.nativeEvent;
-        if (
-          layoutMeasurement.height + contentOffset.y >=
-          contentSize.height - onEndReachedThreshold
-        ) {
-          onEndReached();
+  const handleScroll =
+    onEndReached || withTabBar
+      ? (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+          if (withTabBar) trackTabBarScroll(event);
+          if (!onEndReached) return;
+          const now = Date.now();
+          if (now - lastEndCheckRef.current < 100) return;
+          lastEndCheckRef.current = now;
+          const { layoutMeasurement, contentOffset, contentSize } =
+            event.nativeEvent;
+          if (
+            layoutMeasurement.height + contentOffset.y >=
+            contentSize.height - onEndReachedThreshold
+          ) {
+            onEndReached();
+          }
         }
-      }
-    : undefined;
+      : undefined;
   const toolbarOffset = useKeyboardToolbarVisible()
     ? KEYBOARD_TOOLBAR_OFFSET
     : 0;
@@ -107,8 +110,8 @@ export function AppScreen({
       }
       refreshControl={refreshControl}
       onScroll={handleScroll}
-      scrollEventThrottle={handleScroll ? 100 : undefined}
-      {...tabBarScrollProps}
+      // Tab bar yön takibi akıcı olsun diye sık; yalnızca liste sonu için seyrek.
+      scrollEventThrottle={withTabBar ? 16 : handleScroll ? 100 : undefined}
     >
       {children}
     </ScrollContainer>
