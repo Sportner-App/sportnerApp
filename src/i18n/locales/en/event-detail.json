@@ -84,7 +84,6 @@
   "share": {
     "title": "Share event",
     "subtitle": "Image is ready. Choose where to send it.",
-    "instagramStory": "Instagram Story",
     "linkOption": "Share link",
     "linkOptionDescription": "WhatsApp, Messages and other apps",
     "preparing": "Preparing…",
@@ -96,8 +95,6 @@
     "shareMessage": "Check out {{title}}: {{url}}",
     "artworkJoin": "Join on Sportner",
     "artworkScanHint": "Scan the QR code to open the event",
-    "capacityWithMax": "{{count}}/{{max}} participants",
-    "capacityUnlimited": "{{count}} participants",
     "tileLocation": "location",
     "tileParticipants": "joined",
     "tileAge": "age",

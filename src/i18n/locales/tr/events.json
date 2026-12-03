@@ -109,7 +109,8 @@
     "review": "İncele",
     "pickerTitle": "Hangi etkinliğe bakalım?",
     "pickerSubtitle": "Başvuruları onaylamak istediğin etkinliği seç.",
-    "pendingBadge": "{{count}} istek"
+    "pendingBadge_one": "{{count}} istek",
+    "pendingBadge_other": "{{count}} istek"
   },
   "shareMomentsCard": {
     "title": "{{title}} nasıldı?",

@@ -106,8 +106,6 @@ export type DesignTokens = {
   illustration: {
     indigoGlow: string;
     photoBackdrop: string;
-    shareEnergyMuted: string;
-    shareMinimalMuted: string;
   };
   colors: {
     brand: { primary: string };

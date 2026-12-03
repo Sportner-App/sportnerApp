@@ -84,7 +84,6 @@
   "share": {
     "title": "Etkinliği paylaş",
     "subtitle": "Görsel hazır. Nereye göndereceğini seç.",
-    "instagramStory": "Instagram Hikâyesi",
     "linkOption": "Bağlantıyı paylaş",
     "linkOptionDescription": "WhatsApp, Mesajlar ve diğer uygulamalar",
     "preparing": "Hazırlanıyor…",
@@ -96,8 +95,6 @@
     "shareMessage": "{{title}} etkinliğine göz at: {{url}}",
     "artworkJoin": "Sportner’da katıl",
     "artworkScanHint": "QR kodu tara ve etkinliği aç",
-    "capacityWithMax": "{{count}}/{{max}} katılımcı",
-    "capacityUnlimited": "{{count}} katılımcı",
     "tileLocation": "konum",
     "tileParticipants": "katılımcı",
     "tileAge": "yaş",

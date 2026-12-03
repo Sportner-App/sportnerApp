@@ -42,14 +42,12 @@ const brands = {
 };
 
 /**
- * Temadan bağımsız illüstrasyon tonları: süs ışımaları, fotoğraf karartması ve
- * paylaşım görselleri (dışa aktarılan görsel açık temada da koyu kalır).
+ * Temadan bağımsız illüstrasyon tonları: süs ışımaları ve fotoğraf karartması.
+ * Açık temada da aynı kalmaları gerekir.
  */
 const illustration = {
   indigoGlow: "#818cf8",
   photoBackdrop: "#02080d",
-  shareEnergyMuted: "#18301f",
-  shareMinimalMuted: "#52606a",
 };
 
 const colors = {
