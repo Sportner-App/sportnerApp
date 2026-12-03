@@ -113,3 +113,62 @@ yazdıkların siliniyor.
 - **Giriş gerektiren uygulamada test hesabı eksik veya çalışmıyor**
   → Play Console → Uygulama içeriği → Uygulama erişimi.
   Sportner girişsiz kullanılamıyor, buranın dolu ve çalışır olması şart.
+
+---
+
+## Başvuru yapıldı — 27 Kas 2026, 10:31
+
+Üretim erişimi başvurusu gönderildi. Sonuç hesap sahibi mailine gelecek,
+genelde 7 gün veya daha kısa.
+
+**Karar gelene kadar 12 testçi testte kalmalı.** Başvuru değerlendirilirken
+testin ayakta olması gerekiyor.
+
+### Başvuruda verilen cevaplar (özet)
+- Testçi bulmak: Zor. Arkadaş/aile + geliştirici toplulukları, ücretli
+  sağlayıcı kullanılmadı.
+- Etkileşim: 13 cihaz edinme, 12 ilk açılış, 16 aylık etkin cihaz.
+- Yapılan değişiklikler: Android klavye/metin alanı örtüşmesi, Etkinliklerim
+  sekme geçişi takılması.
+
+### İnceleme hesabı
+- Kullanıcı adı: playreview (e-postayla giriş çalışmıyor, sadece kullanıcı adı)
+- Şifre Play Console → Uygulama içeriği → Oturum açma bilgileri altında
+- DB'de EmailVerifiedAt ve OnboardingCompletedAt işaretli, IsTestAccount = true
+
+### Onay sonrası yapılacaklar
+- [ ] Kapalı test kanalının ülke ayarını kontrol et (sadece TR ise genişlet)
+- [ ] AppLinks:AndroidStoreUrl'i gerçek mağaza adresiyle güncelle
+- [ ] Satıcı statüsü beyanı (son tarih Şub 2027)
+- [ ] DEX kod optimizasyonu / R8 (son tarih Şub 2027)
+
+### Hâlâ doğrulanmamış
+- Süresiz / kontenjansız etkinlik oluşturma
+- Ana ekranda bekleyen istekler kartı
+- Uygulama tamamen kapalıyken bildirime dokunma
+
+---
+
+## Üretim sürümü gönderildi — 30 Kas 2026
+
+- Üretim erişimi **onaylandı** (30 Kas, başvurudan 3 gün sonra)
+- **1.0.4 (versionCode 2)** üretime gönderildi, incelemede
+- 178 ülke/bölge seçildi
+- Mağaza sayfası Türkçe + İngilizce (en-US eklendi)
+- Türkçe metinde "organizasyon" → "kulüp" düzeltildi
+- Sürüm notları iki dilde girildi
+- Kademeli yayınlama seçeneği ilk üretim sürümünde çıkmadı; %100
+
+### Onay sonrası
+- [ ] Android vitals: çökme ve ANR oranını izle (ilk gerçek kullanıcılar)
+- [ ] AppLinks:AndroidStoreUrl'i gerçek mağaza adresiyle güncelle
+      (şu an arama bağlantısı: play.google.com/store/search?q=Sportner)
+- [ ] Testçilere teşekkür; artık kapalı testten çıkabilirler
+- [ ] Satıcı statüsü beyanı (son tarih Şub 2027)
+- [ ] DEX kod karartma / R8 (son tarih Şub 2027) — yayını engellemiyor
+- [ ] Tam açıklamaya spor dalı isimleri ekle (arama görünürlüğü)
+
+### Hâlâ doğrulanmamış
+- Süresiz / kontenjansız etkinlik oluşturma
+- Ana ekranda bekleyen istekler kartı
+- Uygulama tamamen kapalıyken bildirime dokunma
