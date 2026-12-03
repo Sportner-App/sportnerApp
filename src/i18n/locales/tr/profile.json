@@ -186,6 +186,11 @@
     "notFound": "Profil bulunamadı."
   },
   "reportCard": {
+    "kickerShort": "SPOR KARNESİ",
+    "heroShort": "etkinlik",
+    "hoursOnField": "saat sahada",
+    "rating": "Puan",
+    "attendanceShort": "%{{rate}} katılım",
     "title": "{{year}} Spor Karnesi",
     "eventsPlayed": "Oynanan etkinlik",
     "hoursPlayed": "Saat oyun",

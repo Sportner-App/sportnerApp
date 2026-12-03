@@ -23,6 +23,7 @@ export function ReportCardScreen() {
           userId={profile.userId}
           name={profile.fullName}
           isOwnProfile
+          photoUrl={profile.avatarUrl}
         />
       )}
     </AppScreen>

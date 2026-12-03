@@ -9,6 +9,7 @@ import Svg, {
   Defs,
   LinearGradient,
   Line,
+  Polygon,
   RadialGradient,
   Rect,
   Stop,
@@ -25,7 +26,6 @@ import {
 } from "@/features/profile/services/profile-service";
 import type { IconName } from "@/types/components";
 import type { SportReportCard as SportReportCardData } from "@/features/profile/types";
-import { sportIconForSlug } from "@/features/sports/sports";
 
 const LOGO = require("../../../../assets/images/icon.png");
 
@@ -35,6 +35,8 @@ type SportReportCardProps = {
   name: string;
   /** Kendi profilinde boş karne bir davet olarak görünüyor ve paylaşılabiliyor; başkasında gizli. */
   isOwnProfile?: boolean;
+  /** Posterdeki portre. Yoksa baş harflerle yedek gösterilir. */
+  photoUrl?: string | null;
 };
 
 /**
@@ -46,6 +48,7 @@ export function SportReportCard({
   userId,
   name,
   isOwnProfile = false,
+  photoUrl,
 }: SportReportCardProps) {
   const { t } = useTranslation("profile");
   const { showToast } = useToast();
@@ -118,7 +121,13 @@ export function SportReportCard({
 
   return (
     <Animated.View entering={FadeInDown.duration(420)}>
-      <ReportPoster card={card} name={name} streakWeeks={streakWeeks} animated />
+      <ReportPoster
+        card={card}
+        name={name}
+        streakWeeks={streakWeeks}
+        photoUrl={photoUrl}
+        animated
+      />
 
       {isOwnProfile ? (
         <View className="mt-4 gap-2">
@@ -156,7 +165,13 @@ export function SportReportCard({
       {isOwnProfile ? (
         <View pointerEvents="none" className="absolute -left-[5000px] top-0">
           <ViewShot ref={storyRef} options={{ format: "png" }}>
-            <ReportPoster card={card} name={name} streakWeeks={streakWeeks} story />
+            <ReportPoster
+              card={card}
+              name={name}
+              streakWeeks={streakWeeks}
+              photoUrl={photoUrl}
+              story
+            />
           </ViewShot>
         </View>
       ) : null}
@@ -272,90 +287,321 @@ export function useCountUp(target: number, enabled: boolean, decimals = 0) {
 }
 
 /**
- * Hem profildeki kartın hem de paylaşılan hikâye görselinin tasarımı.
+ * Hem profildeki kartın hem de paylaşılan hikâye görselinin tasarımı ("kolaj").
+ * Sabit 360×640 çizilir; kart varyantı profil genişliğine ölçeklenir.
  * Paylaşılan görsel temadan bağımsız olmalı, bu yüzden sabit palet tonları.
  */
+const POSTER_W = 360;
+const POSTER_H = 640;
+
+function initialsOf(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "";
+  const first = Array.from(parts[0])[0] ?? "";
+  const last = parts.length > 1 ? (Array.from(parts[parts.length - 1])[0] ?? "") : "";
+  return `${first}${last}`.toLocaleUpperCase().slice(0, 2);
+}
+
 function ReportPoster({
   card,
   name,
   streakWeeks,
+  photoUrl,
   animated = false,
   story = false,
 }: {
   card: SportReportCardData;
   name: string;
   streakWeeks: number;
+  photoUrl?: string | null;
   animated?: boolean;
   story?: boolean;
 }) {
   const { t } = useTranslation("profile");
+  const [width, setWidth] = useState<number | null>(null);
   const hours = Math.round((card.minutesPlayed / 60) * 10) / 10;
   const events = useCountUp(card.eventsPlayed, animated);
   const hoursText = useCountUp(hours, animated, 1);
-  const sports = useCountUp(card.sportsCount, animated);
   const teammates = useCountUp(card.teammatesCount, animated);
-  const lead = card.topSports[0];
+  const sports = useCountUp(card.sportsCount, animated);
 
+  const safeTop = story ? 26 : 0;
+  const safeBottom = story ? 44 : 0;
+
+  const badgeShadow = {
+    shadowColor: palette.canvas,
+    shadowOpacity: 0.45,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 14 },
+    elevation: 10,
+  } as const;
+
+  const tilts = ["-3deg", "2deg", "-2deg"];
   const stats = [
-    { value: hoursText, label: t("reportCard.hoursPlayed") },
-    { value: sports, label: t("reportCard.sports") },
     { value: teammates, label: t("reportCard.teammates") },
+    { value: sports, label: t("reportCard.sports") },
+    {
+      value: card.totalReviews > 0 ? card.averageRating.toFixed(1) : "—",
+      label: t("reportCard.rating"),
+    },
   ];
 
-  return (
+  const poster = (
     <View
-      style={[
-        {
-          overflow: "hidden",
-          borderRadius: story ? 0 : 26,
-          backgroundColor: palette.canvas,
-          padding: story ? 28 : 20,
-          gap: story ? 26 : 18,
-        },
-        story ? { width: 360, height: 640, justifyContent: "space-between" } : null,
-      ]}
+      style={{
+        width: POSTER_W,
+        height: POSTER_H,
+        overflow: "hidden",
+        position: "relative",
+        backgroundColor: palette.surface,
+        borderRadius: story ? 0 : 26,
+      }}
     >
-      <PosterBackdrop />
+      <Svg
+        width="100%"
+        height="100%"
+        pointerEvents="none"
+        style={{ position: "absolute", top: 0, left: 0 }}
+      >
+        <Polygon points="0,0 360,0 360,250 0,365" fill={palette.lime} />
+      </Svg>
 
-      <View style={{ gap: 4 }}>
+      {/* Alt yarının zemini: yıl filigranı. Diğer katmanlardan önce çizilir. */}
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          left: 20,
+          right: 20,
+          bottom: 148 + safeBottom,
+          opacity: 0.11,
+        }}
+      >
         <Text
           style={{
-            fontFamily: fonts.bodyBold,
-            fontSize: 11,
-            letterSpacing: 2.4,
+            fontFamily: fonts.display,
+            fontSize: 76,
+            lineHeight: 76,
+            letterSpacing: 14,
             color: palette.lime,
           }}
         >
-          {t("reportCard.kicker", { year: card.year }).toLocaleUpperCase()}
+          {card.year}
         </Text>
+      </View>
+
+      <View style={{ position: "absolute", left: 22, top: 74 + safeTop }}>
         <Text
-          numberOfLines={1}
           style={{
-            fontFamily: fonts.displaySemiBold,
-            fontSize: story ? 22 : 17,
-            color: palette.ink,
-            paddingRight: story ? 0 : 96,
+            fontFamily: fonts.display,
+            fontSize: 10,
+            letterSpacing: 2.6,
+            color: palette.canvas,
           }}
         >
-          {name}
+          {t("reportCard.kickerShort")}
         </Text>
-        {streakWeeks > 0 ? (
+        <Text
+          style={{
+            fontFamily: fonts.display,
+            fontSize: 30,
+            lineHeight: 34,
+            letterSpacing: -1.2,
+            color: palette.canvas,
+            marginTop: 3,
+          }}
+        >
+          {card.year}
+        </Text>
+      </View>
+
+      <View
+        style={[
+          {
+            position: "absolute",
+            left: 22,
+            top: 128 + safeTop,
+            width: 156,
+            height: 196,
+            transform: [{ rotate: "-5deg" }],
+            backgroundColor: palette.canvas,
+            borderWidth: 6,
+            borderColor: palette.ink,
+            overflow: "hidden",
+          },
+          badgeShadow,
+        ]}
+      >
+        {photoUrl ? (
+          <Image
+            source={{ uri: photoUrl }}
+            style={{ width: "100%", height: "100%" }}
+            resizeMode="cover"
+          />
+        ) : (
           <View
             style={{
-              alignSelf: "flex-start",
-              flexDirection: "row",
+              flex: 1,
               alignItems: "center",
-              gap: 5,
-              marginTop: 6,
-              borderRadius: 999,
-              paddingVertical: 4,
-              paddingHorizontal: 10,
+              justifyContent: "center",
               backgroundColor: palette.surfaceRaised,
             }}
           >
-            <FontAwesome6 name="fire" size={11} color={palette.lime} />
             <Text
-              style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: palette.ink }}
+              style={{ fontFamily: fonts.display, fontSize: 54, color: palette.lime }}
+            >
+              {initialsOf(name)}
+            </Text>
+          </View>
+        )}
+      </View>
+
+      <View
+        style={{
+          position: "absolute",
+          left: 31,
+          top: 300 + safeTop,
+          // Sınır olmadan uzun ad üç nokta almaz, posterin kenarından kesilir.
+          maxWidth: 200,
+          transform: [{ rotate: "-5deg" }],
+          backgroundColor: palette.canvas,
+          borderRadius: 999,
+          paddingVertical: 6,
+          paddingHorizontal: 12,
+        }}
+      >
+        <Text
+          numberOfLines={1}
+          style={{ fontFamily: fonts.display, fontSize: 12, color: palette.ink }}
+        >
+          {name}
+        </Text>
+      </View>
+
+      <View
+        style={[
+          {
+            position: "absolute",
+            right: 19,
+            top: 148 + safeTop,
+            width: 127,
+            backgroundColor: palette.canvas,
+            borderRadius: 19,
+            paddingTop: 11,
+            paddingHorizontal: 14,
+            paddingBottom: 13,
+          },
+          badgeShadow,
+        ]}
+      >
+        <Text
+          style={{
+            fontFamily: fonts.display,
+            fontSize: 62,
+            // Punto'dan küçük lineHeight rakamın üstünü kırpıyordu.
+            lineHeight: 66,
+            letterSpacing: -3.4,
+            color: palette.lime,
+          }}
+        >
+          {events}
+        </Text>
+        <Text
+          style={{
+            fontFamily: fonts.displaySemiBold,
+            fontSize: 12,
+            color: palette.ink,
+            marginTop: 7,
+          }}
+        >
+          {t("reportCard.heroShort")}
+        </Text>
+      </View>
+
+      <View
+        style={{
+          position: "absolute",
+          right: 26,
+          top: 295 + safeTop,
+          transform: [{ rotate: "-7deg" }],
+          backgroundColor: palette.ink,
+          borderRadius: 12,
+          paddingVertical: 9,
+          paddingHorizontal: 13,
+        }}
+      >
+        <Text
+          style={{
+            fontFamily: fonts.display,
+            fontSize: 22,
+            lineHeight: 26,
+            letterSpacing: -0.9,
+            color: palette.canvas,
+          }}
+        >
+          {hoursText}
+        </Text>
+        <Text
+          style={{
+            fontFamily: fonts.body,
+            fontSize: 10,
+            color: palette.canvas,
+            opacity: 0.62,
+            marginTop: 2,
+          }}
+        >
+          {t("reportCard.hoursOnField")}
+        </Text>
+      </View>
+
+      <View
+        style={{
+          position: "absolute",
+          left: 20,
+          right: 20,
+          top: 362 + safeTop,
+          flexDirection: "row",
+          flexWrap: "wrap",
+          gap: 8,
+          alignItems: "flex-start",
+        }}
+      >
+        {card.topSports.slice(0, 3).map((sport, index) => (
+          <View
+            key={sport.slug}
+            style={{
+              borderRadius: 999,
+              paddingVertical: 7,
+              paddingHorizontal: 12,
+              backgroundColor: index === 0 ? palette.lime : palette.surfaceRaised,
+              transform: [{ rotate: tilts[index] ?? "0deg" }],
+            }}
+          >
+            <Text
+              numberOfLines={1}
+              style={{
+                fontFamily: fonts.display,
+                fontSize: 12,
+                color: index === 0 ? palette.canvas : palette.ink,
+              }}
+            >
+              {`${sport.name} · ${sport.eventsPlayed}`}
+            </Text>
+          </View>
+        ))}
+        {streakWeeks > 0 ? (
+          <View
+            style={{
+              borderRadius: 999,
+              paddingVertical: 7,
+              paddingHorizontal: 12,
+              backgroundColor: palette.ink,
+              transform: [{ rotate: "3deg" }],
+            }}
+          >
+            <Text
+              numberOfLines={1}
+              style={{ fontFamily: fonts.display, fontSize: 12, color: palette.canvas }}
             >
               {t("streak.badge", { count: streakWeeks })}
             </Text>
@@ -363,48 +609,30 @@ function ReportPoster({
         ) : null}
       </View>
 
-      <View>
-        <Text
-          style={{
-            fontFamily: fonts.display,
-            fontSize: story ? 120 : 84,
-            lineHeight: story ? 128 : 90,
-            color: palette.lime,
-            letterSpacing: -3,
-          }}
-        >
-          {events}
-        </Text>
-        <Text
-          style={{
-            fontFamily: fonts.bodyBold,
-            fontSize: story ? 18 : 15,
-            color: palette.ink,
-          }}
-        >
-          {t("reportCard.heroLabel", { count: card.eventsPlayed })}
-        </Text>
-      </View>
-
-      <View style={{ flexDirection: "row", gap: 8 }}>
+      <View
+        style={{
+          position: "absolute",
+          left: 20,
+          right: 20,
+          bottom: 66 + safeBottom,
+          backgroundColor: palette.canvas,
+          borderWidth: 1,
+          borderColor: palette.line,
+          borderRadius: 17,
+          paddingVertical: 15,
+          paddingHorizontal: 17,
+          flexDirection: "row",
+          gap: 8,
+        }}
+      >
         {stats.map((stat) => (
-          <View
-            key={stat.label}
-            style={{
-              flex: 1,
-              borderRadius: 16,
-              borderWidth: 1,
-              borderColor: palette.line,
-              backgroundColor: palette.surface,
-              paddingVertical: 12,
-              paddingHorizontal: 10,
-              gap: 2,
-            }}
-          >
+          <View key={stat.label} style={{ flex: 1 }}>
             <Text
               style={{
                 fontFamily: fonts.display,
                 fontSize: 22,
+                lineHeight: 26,
+                letterSpacing: -0.85,
                 color: palette.ink,
               }}
             >
@@ -414,8 +642,9 @@ function ReportPoster({
               numberOfLines={1}
               style={{
                 fontFamily: fonts.body,
-                fontSize: 11,
+                fontSize: 10,
                 color: palette.inkMuted,
+                marginTop: 3,
               }}
             >
               {stat.label}
@@ -424,120 +653,72 @@ function ReportPoster({
         ))}
       </View>
 
-      {card.topSports.length > 0 ? (
-        <View style={{ gap: 10 }}>
-          {lead ? (
-            <Text
-              style={{
-                fontFamily: fonts.bodyBold,
-                fontSize: 13,
-                color: palette.inkMuted,
-              }}
-            >
-              {t("reportCard.leadSport")}{" "}
-              <Text style={{ color: palette.lime, fontFamily: fonts.bodyBold }}>
-                {lead.name}
-              </Text>
-            </Text>
-          ) : null}
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {card.topSports.map((sport, index) => (
-              <View
-                key={sport.slug}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 6,
-                  borderRadius: 999,
-                  paddingVertical: 7,
-                  paddingHorizontal: 12,
-                  backgroundColor: index === 0 ? palette.lime : palette.surfaceRaised,
-                }}
-              >
-                <FontAwesome6
-                  name={sportIconForSlug(sport.slug)}
-                  size={12}
-                  color={index === 0 ? palette.canvas : palette.lime}
-                />
-                <Text
-                  style={{
-                    fontFamily: fonts.bodyBold,
-                    fontSize: 12,
-                    color: index === 0 ? palette.canvas : palette.ink,
-                  }}
-                >
-                  {sport.name} · {sport.eventsPlayed}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      ) : null}
-
       <View
         style={{
+          position: "absolute",
+          left: 20,
+          right: 20,
+          bottom: 22 + safeBottom,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
-          borderTopWidth: 1,
-          borderTopColor: palette.line,
-          paddingTop: 12,
         }}
       >
-        <View style={{ flexDirection: "row", gap: 14 }}>
-          <FooterStat
-            icon="circle-check"
-            text={t("reportCard.attendance", {
-              rate: Math.round(card.attendanceRate),
-            })}
-          />
-          {card.totalReviews > 0 ? (
-            <FooterStat icon="star" text={card.averageRating.toFixed(1)} />
-          ) : null}
-          {card.eventsOrganized > 0 && !story ? (
-            <FooterStat
-              icon="flag"
-              text={t("reportCard.organized", { count: card.eventsOrganized })}
-            />
-          ) : null}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+          <Image source={LOGO} style={{ width: 19, height: 19, borderRadius: 5 }} />
+          <Text
+            style={{
+              fontFamily: fonts.display,
+              fontSize: 12,
+              letterSpacing: 1.3,
+              color: palette.lime,
+            }}
+          >
+            SPORTNER
+          </Text>
         </View>
-        {story ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <Image
-              source={LOGO}
-              style={{ width: 18, height: 18, borderRadius: 5 }}
-            />
-            <Text
-              style={{
-                fontFamily: fonts.displaySemiBold,
-                fontSize: 12,
-                color: palette.ink,
-              }}
-            >
-              Sportner
-            </Text>
-          </View>
-        ) : null}
+        <Text
+          style={{
+            fontFamily: fonts.displaySemiBold,
+            fontSize: 11,
+            color: palette.inkMuted,
+          }}
+        >
+          {t("reportCard.attendanceShort", {
+            rate: Math.round(card.attendanceRate),
+          })}
+        </Text>
       </View>
     </View>
   );
-}
 
-function FooterStat({
-  icon,
-  text,
-}: {
-  icon: "circle-check" | "star" | "flag";
-  text: string;
-}) {
+  if (story) return poster;
+
+  const scale = width != null ? width / POSTER_W : 1;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-      <FontAwesome6 name={icon} solid size={11} color={palette.lime} />
-      <Text
-        style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: palette.inkMuted }}
-      >
-        {text}
-      </Text>
+    <View
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      style={{
+        width: "100%",
+        height: width != null ? POSTER_H * scale : undefined,
+        overflow: "hidden",
+        borderRadius: 26,
+      }}
+    >
+      {width != null ? (
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            marginLeft: -(POSTER_W * (1 - scale)) / 2,
+            marginTop: -(POSTER_H * (1 - scale)) / 2,
+            transform: [{ scale }],
+          }}
+        >
+          {poster}
+        </View>
+      ) : null}
     </View>
   );
 }

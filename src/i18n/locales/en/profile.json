@@ -186,6 +186,11 @@
     "notFound": "Profile not found."
   },
   "reportCard": {
+    "kickerShort": "SPORTS REPORT",
+    "heroShort": "events",
+    "hoursOnField": "hours played",
+    "rating": "Rating",
+    "attendanceShort": "{{rate}}% attendance",
     "title": "{{year}} Sport Report",
     "eventsPlayed": "Events played",
     "hoursPlayed": "Hours played",
