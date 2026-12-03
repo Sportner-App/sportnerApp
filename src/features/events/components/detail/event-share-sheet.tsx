@@ -1,21 +1,23 @@
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import * as Haptics from "expo-haptics";
-import * as Sharing from "expo-sharing";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, Share, View } from "react-native";
+import { ActivityIndicator, Pressable, Share, View } from "react-native";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import ViewShot, { captureRef } from "react-native-view-shot";
 import { useTranslation } from "react-i18next";
 
 import { AppText as Text, BottomSheet } from "@/components";
-import { themeColors } from "@/constants/theme";
+import { brandColors, palette, themeColors } from "@/constants/theme";
 import { useToast } from "@/contexts";
 import type { EventDetail } from "@/features/events/types";
 import { eventShareUrl } from "@/features/events/event-links";
+import { shareImage, type ImageShareTarget } from "@/lib/share/share-image";
+import type { IconName } from "@/types/components";
 import { EventShareArtwork } from "./event-share-artwork";
-import type { ShareTemplate } from "./event-share-artwork";
 
-type ShareTarget = "instagram" | "tiktok";
-const SHARE_TEMPLATES: ShareTemplate[] = ["night", "energy", "minimal"];
+const ARTWORK_W = 360;
+const ARTWORK_H = 640;
+const PREVIEW_SCALE = 0.34;
 
 export function EventShareSheet({
   visible,
@@ -27,60 +29,40 @@ export function EventShareSheet({
   onClose: () => void;
 }) {
   const { t } = useTranslation("eventDetail");
-  const nightRef = useRef<View>(null);
-  const energyRef = useRef<View>(null);
-  const minimalRef = useRef<View>(null);
-  const [target, setTarget] = useState<ShareTarget | null>(null);
-  const [busy, setBusy] = useState<ShareTemplate | "link" | null>(null);
+  const artworkRef = useRef<View>(null);
+  const [busy, setBusy] = useState<ImageShareTarget | "link" | null>(null);
   const { showToast } = useToast();
   const eventUrl = eventShareUrl(event.id);
 
   useEffect(() => {
     if (!visible) {
-      setTarget(null);
       setBusy(null);
     }
   }, [visible]);
 
-  const shareArtwork = async (template: ShareTemplate) => {
-    if (!target || busy) return;
-    setBusy(template);
+  const shareArtwork = async (target: ImageShareTarget) => {
+    if (busy) return;
+    setBusy(target);
     try {
-      const available = await Sharing.isAvailableAsync();
-      if (!available) {
-        throw new Error(t("share.unavailable"));
-      }
-
-      const ref = {
-        night: nightRef,
-        energy: energyRef,
-        minimal: minimalRef,
-      }[template];
-      const uri = await captureRef(ref, {
+      const uri = await captureRef(artworkRef, {
         format: "png",
         quality: 1,
         result: "tmpfile",
         width: 1080,
         height: 1920,
       });
-
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      const dialogTitle =
-        target === "instagram"
-          ? t("share.instagramStoryDialogTitle")
-          : t("share.tiktokStoryDialogTitle");
-
-      await Sharing.shareAsync(uri, {
-        mimeType: "image/png",
-        UTI: "public.png",
-        dialogTitle,
-      });
+      // Hedeften bağımsız: bu başlık yalnızca sistem paylaşım sayfasında
+      // ("Diğer" ve yedek yol) görünüyor, Instagram'a özel olamaz.
+      await shareImage(uri, target, t("share.imageDialogTitle"));
     } catch (error) {
       showToast({
         type: "error",
         title: t("share.failedTitle"),
         description:
-          error instanceof Error ? error.message : t("share.tryAgainGeneric"),
+          error instanceof Error && error.message === "unavailable"
+            ? t("share.unavailable")
+            : t("share.tryAgainGeneric"),
       });
     } finally {
       setBusy(null);
@@ -112,169 +94,161 @@ export function EventShareSheet({
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title={target ? t("share.templateTitle") : t("share.title")}
-      subtitle={
-        target
-          ? t("share.templateSubtitle", {
-              platform:
-                target === "instagram"
-                  ? t("share.instagramLabel")
-                  : t("share.tiktokLabel"),
-            })
-          : t("share.subtitle")
-      }
+      title={t("share.title")}
+      subtitle={t("share.subtitle")}
     >
-      {target ? (
-        <View className="gap-4">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("share.backToPlatforms")}
-            disabled={busy != null}
-            onPress={() => setTarget(null)}
-            className="self-start flex-row items-center gap-2 rounded-full bg-surface-primary px-3 py-2"
+      <View className="gap-4">
+        <View
+          pointerEvents="none"
+          style={{
+            alignSelf: "center",
+            width: ARTWORK_W * PREVIEW_SCALE,
+            height: ARTWORK_H * PREVIEW_SCALE,
+            overflow: "hidden",
+            borderRadius: 18,
+          }}
+        >
+          <View
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              marginLeft: -(ARTWORK_W * (1 - PREVIEW_SCALE)) / 2,
+              marginTop: -(ARTWORK_H * (1 - PREVIEW_SCALE)) / 2,
+              transform: [{ scale: PREVIEW_SCALE }],
+            }}
           >
-            <FontAwesome6
-              name="chevron-left"
-              size={11}
-              color={themeColors.text.secondary}
-            />
-            <Text className="font-body-bold text-caption text-text-secondary">
-              {t("share.backToPlatforms")}
-            </Text>
-          </Pressable>
+            <EventShareArtwork event={event} eventUrl={eventUrl} />
+          </View>
+        </View>
 
-          <ScrollView
-            horizontal
-            nestedScrollEnabled
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 12, paddingHorizontal: 1 }}
-          >
-            {SHARE_TEMPLATES.map((template) => (
-              <TemplateOption
-                key={template}
-                event={event}
-                eventUrl={eventUrl}
-                template={template}
-                loading={busy === template}
-                disabled={busy != null}
-                onPress={() => void shareArtwork(template)}
-              />
-            ))}
-          </ScrollView>
+        <View className="gap-2">
+          <Text className="px-1 font-body-bold text-caption text-text-secondary">
+            {t("share.shareTo")}
+          </Text>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <ShareTargetButton
+              icon="instagram"
+              brand="instagram"
+              label={t("share.targets.instagramStory")}
+              busy={busy === "instagramStory"}
+              disabled={busy != null}
+              onPress={() => void shareArtwork("instagramStory")}
+            />
+            <ShareTargetButton
+              icon="whatsapp"
+              brand="whatsapp"
+              label={t("share.targets.whatsapp")}
+              busy={busy === "whatsapp"}
+              disabled={busy != null}
+              onPress={() => void shareArtwork("whatsapp")}
+            />
+            <ShareTargetButton
+              icon="arrow-up-from-bracket"
+              label={t("share.targets.other")}
+              busy={busy === "other"}
+              disabled={busy != null}
+              onPress={() => void shareArtwork("other")}
+            />
+          </View>
         </View>
-      ) : (
-        <View className="gap-3">
-          <ShareOption
-            icon="instagram"
-            title={t("share.instagramStory")}
-            description={t("share.instagramStoryDescription")}
-            loading={false}
-            disabled={busy != null}
-            onPress={() => setTarget("instagram")}
-          />
-          <ShareOption
-            icon="tiktok"
-            title={t("share.tiktokStory")}
-            description={t("share.tiktokStoryDescription")}
-            loading={false}
-            disabled={busy != null}
-            onPress={() => setTarget("tiktok")}
-          />
-          <ShareOption
-            icon="link"
-            title={t("share.linkOption")}
-            description={t("share.linkOptionDescription")}
-            loading={busy === "link"}
-            disabled={busy != null}
-            onPress={() => void shareLink()}
-          />
-        </View>
-      )}
+
+        <ShareOption
+          icon="link"
+          title={t("share.linkOption")}
+          description={t("share.linkOptionDescription")}
+          loading={busy === "link"}
+          disabled={busy != null}
+          onPress={() => void shareLink()}
+        />
+      </View>
 
       <View pointerEvents="none" className="absolute -left-[5000px] top-0">
-        {SHARE_TEMPLATES.map((template) => (
-          <ViewShot
-            key={template}
-            ref={
-              template === "night"
-                ? nightRef
-                : template === "energy"
-                  ? energyRef
-                  : minimalRef
-            }
-            options={{ format: "png", quality: 1 }}
-          >
-            <EventShareArtwork
-              event={event}
-              eventUrl={eventUrl}
-              template={template}
-            />
-          </ViewShot>
-        ))}
+        <ViewShot ref={artworkRef} options={{ format: "png", quality: 1 }}>
+          <EventShareArtwork event={event} eventUrl={eventUrl} />
+        </ViewShot>
       </View>
     </BottomSheet>
   );
 }
 
-function TemplateOption({
-  event,
-  eventUrl,
-  template,
-  loading,
+function ShareTargetButton({
+  icon,
+  brand,
+  label,
+  busy,
   disabled,
   onPress,
 }: {
-  event: EventDetail;
-  eventUrl: string;
-  template: ShareTemplate;
-  loading: boolean;
+  icon: IconName;
+  brand?: "instagram" | "whatsapp";
+  label: string;
+  busy: boolean;
   disabled: boolean;
   onPress: () => void;
 }) {
-  const { t } = useTranslation("eventDetail");
-  const previewScale = 0.32;
-
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t(`share.templates.${template}`)}
+      accessibilityLabel={label}
+      accessibilityState={{ disabled, busy }}
       disabled={disabled}
       onPress={onPress}
-      className={`gap-2 ${disabled ? "opacity-50" : ""}`}
-      style={{ width: 116 }}
+      className="flex-1 items-center gap-2 rounded-2xl border border-border-default bg-surface-primary px-2 py-3.5 active:bg-surface-secondary"
+      style={{ opacity: disabled && !busy ? 0.5 : 1 }}
     >
       <View
-        className="overflow-hidden rounded-[20px] border border-border-default"
-        style={{ width: 116, height: 206 }}
+        className="h-10 w-10 items-center justify-center overflow-hidden rounded-xl"
+        style={{
+          backgroundColor:
+            brand === "whatsapp"
+              ? brandColors.whatsapp
+              : brand
+                ? undefined
+                : themeColors.surface.secondary,
+        }}
       >
-        <View
-          style={{
-            width: 360,
-            height: 640,
-            transform: [{ scale: previewScale }],
-            transformOrigin: "top left",
-          }}
-        >
-          <EventShareArtwork
-            event={event}
-            eventUrl={eventUrl}
-            template={template}
+        {brand === "instagram" ? <InstagramGradient /> : null}
+        {busy ? (
+          <ActivityIndicator
+            size="small"
+            color={brand ? palette.white : themeColors.text.primary}
           />
-        </View>
-        {loading ? (
-          <View className="absolute inset-0 items-center justify-center bg-black/55">
-            <FontAwesome6
-              name="spinner"
-              size={20}
-              color={themeColors.brand.primary}
-            />
-          </View>
-        ) : null}
+        ) : (
+          <FontAwesome6
+            name={icon}
+            size={20}
+            color={brand ? palette.white : themeColors.text.primary}
+          />
+        )}
       </View>
-      <Text className="text-center font-body-bold text-caption text-text-primary">
-        {loading ? t("share.preparing") : t(`share.templates.${template}`)}
+      <Text
+        numberOfLines={1}
+        className="font-body-bold text-caption text-text-primary"
+      >
+        {label}
       </Text>
     </Pressable>
+  );
+}
+
+function InstagramGradient() {
+  const stops = brandColors.instagramGradient;
+  return (
+    <Svg style={{ position: "absolute", inset: 0 }} width="100%" height="100%">
+      <Defs>
+        <LinearGradient id="event-share-ig" x1="0" y1="1" x2="1" y2="0">
+          {stops.map((color, index) => (
+            <Stop
+              key={color}
+              offset={index / (stops.length - 1)}
+              stopColor={color}
+            />
+          ))}
+        </LinearGradient>
+      </Defs>
+      <Rect width="100%" height="100%" fill="url(#event-share-ig)" />
+    </Svg>
   );
 }
 
@@ -286,7 +260,7 @@ function ShareOption({
   disabled,
   onPress,
 }: {
-  icon: "instagram" | "tiktok" | "link";
+  icon: "link";
   title: string;
   description: string;
   loading: boolean;

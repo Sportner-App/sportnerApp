@@ -1,222 +1,384 @@
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
-import * as Haptics from "expo-haptics";
-import * as Sharing from "expo-sharing";
 import { Image, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
+import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { useTranslation } from "react-i18next";
 
 import { AppText as Text } from "@/components";
-import {
-  fonts,
-  illustrationColors,
-  palette,
-  sportAccentToken,
-} from "@/constants/theme";
-import { formatAgeRange } from "@/features/events/format";
-
-const LOGO = require("../../../../../assets/images/icon.png");
+import { fonts, palette } from "@/constants/theme";
 import type { EventDetail } from "@/features/events/types";
 import { getCurrentLocale } from "@/i18n";
 
-export type ShareTemplate = "night" | "energy" | "minimal";
+const LOGO = require("../../../../../assets/images/icon.png");
 
+/**
+ * Paylaşılan etkinlik görseli ("deste"), sabit 360×640.
+ *
+ * Dikey bütçe birbirine bağlı, oynatma: üst imza top: 74, alt blok
+ * bottom: 76. Instagram hikâyede üstteki araç çubuğu ile alttaki "Açıklama
+ * ekle" ve paylaşım çubuğu bu şeritlerin üzerine biniyor, QR kod görünmez
+ * oluyordu. Aradaki yerleşim (deste top 112 / height 214, başlık top 344,
+ * kutucuklar top 416) bu iki sınıra sığacak şekilde hesaplandı.
+ */
 export function EventShareArtwork({
   event,
   eventUrl,
-  template,
 }: {
   event: EventDetail;
   eventUrl: string;
-  template: ShareTemplate;
 }) {
   const { t } = useTranslation("eventDetail");
-  const width = 360;
-  const height = 640;
-  const accent = sportAccentToken(event.sport)?.accent ?? palette.lime;
-  const isEnergy = template === "energy";
-  const isMinimal = template === "minimal";
-  const backgroundColor = isEnergy
-    ? accent
-    : isMinimal
-      ? palette.ink
-      : palette.canvas;
-  const foregroundColor = isEnergy || isMinimal ? palette.canvas : palette.ink;
-  const mutedColor = isEnergy
-    ? illustrationColors.shareEnergyMuted
-    : isMinimal
-      ? illustrationColors.shareMinimalMuted
-      : palette.inkMuted;
-  const detailAccent = isEnergy ? palette.canvas : accent;
-  const capacity = event.maxParticipants
-    ? t("share.capacityWithMax", {
-        count: event.participantCount,
-        max: event.maxParticipants,
-      })
-    : t("share.capacityUnlimited", { count: event.participantCount });
-  const date = new Intl.DateTimeFormat(getCurrentLocale(), {
+  const locale = getCurrentLocale();
+  // Paylasilan gorsel markanin kendisi: vurgu her zaman lime. Sporun kendi
+  // rengi kullanilirsa her etkinlik baska renkte cikiyor ve kimlik dagiliyor;
+  // cesitliligi zaten kapak fotografi veriyor.
+  const accent = palette.lime;
+  const eventDate = new Date(event.eventDate);
+  const dayMonth = new Intl.DateTimeFormat(locale, {
     day: "numeric",
-    month: "long",
+    month: "short",
+  }).format(eventDate);
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short" }).format(
+    eventDate,
+  );
+  const time = new Intl.DateTimeFormat(locale, {
     hour: "2-digit",
     minute: "2-digit",
-  }).format(new Date(event.eventDate));
+  }).format(eventDate);
+  const capacity = event.maxParticipants
+    ? `${event.participantCount} / ${event.maxParticipants}`
+    : String(event.participantCount);
+  // `formatAgeRange` birimi metnin içinde taşıyor ("18–35 yaş", "Tüm yaşlar").
+  // Kutucukta birim zaten alt satırdaki etiket, bu yüzden burada yalnızca
+  // aralığın kendisi yazılıyor.
+  const minAge = event.minParticipantAge;
+  const maxAge = event.maxParticipantAge;
+  const ageRange =
+    minAge != null && maxAge != null
+      ? `${minAge}–${maxAge}`
+      : minAge != null
+        ? `${minAge}+`
+        : maxAge != null
+          ? `≤${maxAge}`
+          : t("share.tileAgeAll");
+
+  const tiles: { key: string; value: string; color: string; label: string }[] =
+    [
+      {
+        key: "location",
+        value: event.location,
+        color: palette.ink,
+        label: t("share.tileLocation"),
+      },
+      {
+        key: "capacity",
+        value: capacity,
+        color: accent,
+        label: t("share.tileParticipants"),
+      },
+      {
+        key: "age",
+        value: ageRange,
+        color: palette.ink,
+        label: t("share.tileAge"),
+      },
+    ];
 
   return (
     <View
       collapsable={false}
       style={{
-        width,
-        height,
+        width: 360,
+        height: 640,
         overflow: "hidden",
-        backgroundColor,
-        /**
-         * Üst ve alt dolgu bilerek geniş. Önceden içerik tuvalin uçlarına
-         * yapışıyordu; Instagram hikâyede üstteki araç çubuğu ile alttaki
-         * "Açıklama ekle" ve paylaşım çubuğu tam o şeritlerin üzerine bindiği
-         * için QR kod görünmez oluyordu. Bu dolgu o şeritleri boş bırakıp
-         * içeriği ortaya topluyor.
-         *
-         * Dağıtım `space-between` kalıyor: ortalamak uzun başlıklı
-         * etkinliklerde içeriği taşırıp kırpabiliyor (overflow: hidden), bu
-         * dağıtım ise fazlalığı aradaki boşluktan yiyor.
-         */
-        paddingHorizontal: 32,
-        paddingTop: 68,
-        paddingBottom: 84,
-        justifyContent: "space-between",
+        position: "relative",
+        backgroundColor: palette.canvas,
       }}
     >
+      <Svg
+        width="100%"
+        height="100%"
+        pointerEvents="none"
+        style={{ position: "absolute", top: 0, left: 0 }}
+      >
+        <Defs>
+          <RadialGradient id="event-glow" cx="50%" cy="31%" rx="64%" ry="26%">
+            <Stop offset="0" stopColor={accent} stopOpacity={0.14} />
+            <Stop offset="1" stopColor={accent} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#event-glow)" />
+      </Svg>
+
       <View
         style={{
           position: "absolute",
-          top: 0,
+          left: 0,
           right: 0,
-          width: 255,
-          height: 260,
-          opacity: isEnergy ? 0.12 : isMinimal ? 0.08 : 0.22,
-          transform: [{ rotate: "8deg" }],
+          top: 74,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 9,
         }}
       >
-        <FontAwesome6
-          name={event.sportIcon}
-          size={190}
-          color={isEnergy || isMinimal ? palette.canvas : accent}
+        <Image
+          source={LOGO}
+          style={{ width: 22, height: 22, borderRadius: 6 }}
+          resizeMode="cover"
         />
-      </View>
-
-      <View style={{ gap: 14 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          {/* Nokta yerine uygulama ikonu: paylaşılan görselde yalnızca
-              "Sportner" yazısı vardı, logo hiç görünmüyordu. Kendi zemini
-              olan ikon kullanılıyor — şeffaf logonun lacivert figürleri koyu
-              şablonlarda kayboluyor. */}
-          <Image
-            source={LOGO}
-            style={{ width: 26, height: 26, borderRadius: 8 }}
-            resizeMode="cover"
-          />
-          <Text
-            style={{
-              color: foregroundColor,
-              fontFamily: fonts.display,
-              fontSize: 16,
-            }}
-          >
-            Sportner
-          </Text>
-        </View>
-        <View
+        <Text
           style={{
-            alignSelf: "flex-start",
-            borderRadius: 20,
-            backgroundColor: isMinimal || isEnergy ? palette.canvas : accent,
-            paddingHorizontal: 12,
-            paddingVertical: 6,
+            fontFamily: fonts.display,
+            fontSize: 12,
+            letterSpacing: 1.8,
+            color: accent,
           }}
         >
-          <Text
+          SPORTNER
+        </Text>
+      </View>
+
+      <View
+        style={{ position: "absolute", left: 0, right: 0, top: 112, height: 214 }}
+      >
+        <View
+          style={{
+            position: "absolute",
+            top: 14,
+            left: "50%",
+            marginLeft: -84,
+            width: 168,
+            height: 198,
+            transform: [{ translateX: 62 }, { rotate: "8deg" }],
+            backgroundColor: palette.surfaceRaised,
+            borderWidth: 1,
+            borderColor: palette.line,
+            borderRadius: 19,
+          }}
+        />
+        <View
+          style={{
+            position: "absolute",
+            top: 8,
+            left: "50%",
+            marginLeft: -84,
+            width: 168,
+            height: 198,
+            transform: [{ translateX: -62 }, { rotate: "-8deg" }],
+            backgroundColor: palette.surface,
+            borderWidth: 1,
+            borderColor: palette.line,
+            borderRadius: 19,
+          }}
+        />
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            left: "50%",
+            marginLeft: -91,
+            width: 183,
+            height: 214,
+            backgroundColor: accent,
+            borderRadius: 21,
+            overflow: "hidden",
+            flexDirection: "column",
+            shadowColor: palette.canvas,
+            shadowOpacity: 0.55,
+            shadowRadius: 26,
+            shadowOffset: { width: 0, height: 18 },
+            elevation: 14,
+          }}
+        >
+          <View
             style={{
-              color: isMinimal
-                ? palette.ink
-                : isEnergy
-                  ? accent
-                  : palette.canvas,
-              fontFamily: fonts.bodyBold,
-              fontSize: 11,
-              letterSpacing: 1.2,
+              height: 134,
+              position: "relative",
+              backgroundColor: palette.surface,
+              overflow: "hidden",
             }}
           >
-            {event.sportName.toLocaleUpperCase(getCurrentLocale())}
-          </Text>
+            {event.sportCoverImageUrl ? (
+              <Image
+                source={{ uri: event.sportCoverImageUrl }}
+                style={{ width: "100%", height: "100%" }}
+                resizeMode="cover"
+              />
+            ) : (
+              <View
+                style={{
+                  flex: 1,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: palette.surfaceRaised,
+                }}
+              >
+                <FontAwesome6 name={event.sportIcon} size={46} color={accent} />
+              </View>
+            )}
+            <View
+              style={{
+                position: "absolute",
+                top: 10,
+                left: 10,
+                backgroundColor: palette.canvas,
+                borderRadius: 999,
+                paddingVertical: 5,
+                paddingHorizontal: 9,
+              }}
+            >
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontFamily: fonts.display,
+                  fontSize: 10,
+                  letterSpacing: 1.4,
+                  color: accent,
+                }}
+              >
+                {event.sportName.toLocaleUpperCase(locale)}
+              </Text>
+            </View>
+          </View>
+          <View
+            style={{
+              flex: 1,
+              paddingHorizontal: 13,
+              paddingTop: 10,
+              paddingBottom: 12,
+              justifyContent: "center",
+            }}
+          >
+            <Text
+              numberOfLines={1}
+              // Ay adının uzunluğu dile göre değişiyor; sığmazsa kesilmek
+              // yerine küçülsün.
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              style={{
+                fontFamily: fonts.display,
+                fontSize: 25,
+                lineHeight: 27,
+                letterSpacing: -1.1,
+                color: palette.canvas,
+              }}
+            >
+              {dayMonth}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={{
+                fontFamily: fonts.bodyBold,
+                fontSize: 11,
+                color: palette.canvas,
+                opacity: 0.72,
+                marginTop: 3,
+              }}
+            >
+              {`${weekday} · ${time}`}
+            </Text>
+          </View>
         </View>
       </View>
 
-      <View style={{ gap: 18 }}>
+      <View style={{ position: "absolute", left: 22, right: 22, top: 344 }}>
         <Text
-          numberOfLines={3}
+          numberOfLines={2}
           style={{
-            color: foregroundColor,
             fontFamily: fonts.display,
-            fontSize: isEnergy ? 50 : 44,
-            lineHeight: isEnergy ? 52 : 47,
+            fontSize: 28,
+            lineHeight: 30,
             letterSpacing: -1.2,
+            color: palette.ink,
+            textAlign: "center",
           }}
         >
           {event.title}
         </Text>
-        <View style={{ gap: 9 }}>
-          <ArtworkInfo
-            icon="calendar"
-            text={date}
-            accent={detailAccent}
-            textColor={foregroundColor}
-          />
-          <ArtworkInfo
-            icon="location-dot"
-            text={event.location}
-            accent={detailAccent}
-            textColor={foregroundColor}
-          />
-          <ArtworkInfo
-            icon="users"
-            text={capacity}
-            accent={detailAccent}
-            textColor={foregroundColor}
-          />
-          <ArtworkInfo
-            icon="id-card"
-            text={formatAgeRange(
-              event.minParticipantAge,
-              event.maxParticipantAge,
-            )}
-            accent={detailAccent}
-            textColor={foregroundColor}
-          />
-        </View>
       </View>
 
       <View
         style={{
+          position: "absolute",
+          left: 20,
+          right: 20,
+          top: 416,
+          flexDirection: "row",
+          gap: 8,
+        }}
+      >
+        {tiles.map((tile) => (
+          <View
+            key={tile.key}
+            style={{
+              flex: 1,
+              borderWidth: 1,
+              borderColor: palette.line,
+              borderRadius: 13,
+              backgroundColor: palette.surface,
+              paddingVertical: 10,
+              paddingHorizontal: 9,
+            }}
+          >
+            <Text
+              numberOfLines={1}
+              style={{
+                fontFamily: fonts.display,
+                fontSize: 15,
+                lineHeight: 17,
+                letterSpacing: -0.4,
+                color: tile.color,
+              }}
+            >
+              {tile.value}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={{
+                fontFamily: fonts.body,
+                fontSize: 10,
+                lineHeight: 13,
+                color: palette.inkMuted,
+                marginTop: 4,
+              }}
+            >
+              {tile.label}
+            </Text>
+          </View>
+        ))}
+      </View>
+
+      <View
+        style={{
+          position: "absolute",
+          left: 20,
+          right: 20,
+          bottom: 76,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: 18,
+          gap: 14,
         }}
       >
-        <View style={{ flex: 1, gap: 5 }}>
+        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
           <Text
             style={{
-              color: detailAccent,
-              fontFamily: fonts.bodyBold,
-              fontSize: 18,
+              fontFamily: fonts.display,
+              fontSize: 19,
+              lineHeight: 21,
+              letterSpacing: -0.7,
+              color: accent,
             }}
           >
             {t("share.artworkJoin")}
           </Text>
           <Text
             style={{
-              color: mutedColor,
               fontFamily: fonts.body,
               fontSize: 11,
+              lineHeight: 15,
+              color: palette.inkMuted,
             }}
           >
             {t("share.artworkScanHint")}
@@ -224,54 +386,20 @@ export function EventShareArtwork({
         </View>
         <View
           style={{
-            borderRadius: 16,
-            backgroundColor: palette.white,
+            flexShrink: 0,
+            backgroundColor: palette.ink,
+            borderRadius: 13,
             padding: 8,
           }}
         >
-          <QRCode value={eventUrl} size={72} color={palette.canvas} />
+          <QRCode
+            value={eventUrl}
+            size={64}
+            color={palette.canvas}
+            backgroundColor={palette.ink}
+          />
         </View>
       </View>
-    </View>
-  );
-}
-
-export function ArtworkInfo({
-  icon,
-  text,
-  accent,
-  textColor,
-}: {
-  icon: "calendar" | "location-dot" | "users" | "id-card";
-  text: string;
-  accent: string;
-  textColor: string;
-}) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-      <View
-        style={{
-          width: 28,
-          height: 28,
-          borderRadius: 14,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: `${accent}22`,
-        }}
-      >
-        <FontAwesome6 name={icon} size={11} color={accent} />
-      </View>
-      <Text
-        numberOfLines={1}
-        style={{
-          flex: 1,
-          color: textColor,
-          fontFamily: fonts.bodyBold,
-          fontSize: 14,
-        }}
-      >
-        {text}
-      </Text>
     </View>
   );
 }
