@@ -19,6 +19,12 @@ type TabListPageProps<T> = {
   renderItem: ListRenderItem<T>;
   keyExtractor: (item: T, index: number) => string;
   refreshing?: boolean;
+  /**
+   * Liste yeniden yükleniyor ama eski kartlar ekranda tutuluyor (sekme
+   * değişimi, filtre). Yalnızca üstteki ince çubuğu yakar; `refreshing` gibi
+   * aşağı-çek spinner'ını açmaz.
+   */
+  busy?: boolean;
   /** Verilmezse aşağı çekip yenileme kapalı. */
   onRefresh?: () => void;
   onEndReached?: () => void;
@@ -71,6 +77,7 @@ export function TabListPage<T>({
   renderItem,
   keyExtractor,
   refreshing = false,
+  busy = false,
   onRefresh,
   onEndReached,
   header,
@@ -109,7 +116,7 @@ export function TabListPage<T>({
       scroll={false}
       edgeToEdgeTop={edgeToEdge}
       keyboardAvoiding={false}
-      belowHeader={<LinearRefreshBar visible={refreshing} />}
+      belowHeader={<LinearRefreshBar visible={refreshing || busy} />}
       contentContainerStyle={{ paddingBottom: 0 }}
     >
       <StatusBar style="auto" />
@@ -169,6 +176,13 @@ export function TabListPage<T>({
         onEndReached={onEndReached}
         onEndReachedThreshold={END_REACHED_THRESHOLD}
         showsVerticalScrollIndicator={false}
+        // FlashList 2'de bu davranis varsayilan olarak acik: icerik degisince
+        // gorunur icerigi sabit tutmak icin kaydirma konumunu kendiliginden
+        // telafi eder. Sohbet icin dogru, akis icin degil -- liste bosalip
+        // yeniden dolunca (sekme degisimi, filtre, yenileme) sayfayi asagi
+        // kaydiriyordu. Buradaki listelerin hepsinde sayfalama alttan
+        // ekleniyor, ustten hicbir sey girmiyor; telafiye ihtiyac yok.
+        maintainVisibleContentPosition={{ disabled: true }}
         keyboardShouldPersistTaps="handled"
         {...(withTabBar
           ? { onScroll: trackTabBarScroll, scrollEventThrottle: 16 }

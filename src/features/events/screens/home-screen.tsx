@@ -231,10 +231,14 @@ export function HomeScreen() {
 
   return (
     <TabListPage
-      data={isLoading ? [] : events}
+      // Yeniden yüklerken liste boşaltılmıyor: eski kartlar yerinde kalır,
+      // tazelendiği üstteki ince çubuktan anlaşılır. Liste gerçekten boşsa
+      // (ilk açılış) FlashList zaten `empty`yi gösterir.
+      data={events}
       keyExtractor={(event) => event.id}
       renderItem={renderEvent}
       refreshing={isRefreshing}
+      busy={isLoading}
       onRefresh={refresh}
       onEndReached={loadMore}
       header={
