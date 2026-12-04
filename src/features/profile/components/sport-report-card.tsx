@@ -379,7 +379,7 @@ function ReportPoster({
           position: "absolute",
           left: 20,
           right: 20,
-          bottom: 148 + safeBottom,
+          bottom: 168 + safeBottom,
           opacity: 0.11,
         }}
       >
@@ -396,7 +396,15 @@ function ReportPoster({
         </Text>
       </View>
 
-      <View style={{ position: "absolute", left: 22, top: 74 + safeTop }}>
+      {/*
+        Üst blok (bu başlık, yıl, fotoğraf, isim, hero rozeti, saat kartı ve
+        spor rozetleri) 20 piksel yukarı alındı. Başlığın üstünde kullanılmayan
+        bir bant vardı; istatistik kartı ve imza satırı yerinde kaldığı için
+        bu kayma doğrudan rozet satırına açıklık olarak geçiyor ve iki sıralık
+        rozet artık kartın arkasına girmiyor. Instagram'ın üst düğmeleriyle
+        çakışmamak için safeTop payı korunuyor.
+      */}
+      <View style={{ position: "absolute", left: 22, top: 54 + safeTop }}>
         <Text
           style={{
             fontFamily: fonts.display,
@@ -426,7 +434,7 @@ function ReportPoster({
           {
             position: "absolute",
             left: 22,
-            top: 128 + safeTop,
+            top: 108 + safeTop,
             width: 156,
             height: 196,
             transform: [{ rotate: "-5deg" }],
@@ -470,7 +478,7 @@ function ReportPoster({
         style={{
           position: "absolute",
           left: 31,
-          top: 300 + safeTop,
+          top: 280 + safeTop,
           // Sınır olmadan uzun ad üç nokta almaz, posterin kenarından kesilir.
           maxWidth: 200,
           transform: [{ rotate: "-5deg" }],
@@ -497,7 +505,7 @@ function ReportPoster({
           {
             position: "absolute",
             right: 19,
-            top: 148 + safeTop,
+            top: 128 + safeTop,
             width: 127,
             backgroundColor: palette.canvas,
             borderRadius: 19,
@@ -536,7 +544,7 @@ function ReportPoster({
         style={{
           position: "absolute",
           right: 26,
-          top: 295 + safeTop,
+          top: 275 + safeTop,
           transform: [{ rotate: "-7deg" }],
           backgroundColor: palette.ink,
           borderRadius: 12,
@@ -573,7 +581,7 @@ function ReportPoster({
           position: "absolute",
           left: 20,
           right: 20,
-          top: 362 + safeTop,
+          top: 342 + safeTop,
           flexDirection: "row",
           // İki sıraya izin veriliyor ve rozetler DARALMIYOR: daraltmak spor
           // adını "Runni…" diye kesiyordu. En fazla 4 rozet var (3 spor + seri)
