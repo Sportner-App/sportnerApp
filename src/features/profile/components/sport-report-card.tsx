@@ -104,7 +104,12 @@ export function SportReportCard({
         height: 1920,
       });
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      await shareImage(uri, target, t("reportCard.share"));
+      await shareImage(
+        uri,
+        target,
+        t("reportCard.share"),
+        t("reportCard.shareMessage", { year: card.year }),
+      );
     } catch (error) {
       showToast({
         type: "error",
@@ -298,7 +303,8 @@ function initialsOf(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "";
   const first = Array.from(parts[0])[0] ?? "";
-  const last = parts.length > 1 ? (Array.from(parts[parts.length - 1])[0] ?? "") : "";
+  const last =
+    parts.length > 1 ? (Array.from(parts[parts.length - 1])[0] ?? "") : "";
   return `${first}${last}`.toLocaleUpperCase().slice(0, 2);
 }
 
@@ -448,7 +454,11 @@ function ReportPoster({
             }}
           >
             <Text
-              style={{ fontFamily: fonts.display, fontSize: 54, color: palette.lime }}
+              style={{
+                fontFamily: fonts.display,
+                fontSize: 54,
+                color: palette.lime,
+              }}
             >
               {initialsOf(name)}
             </Text>
@@ -472,7 +482,11 @@ function ReportPoster({
       >
         <Text
           numberOfLines={1}
-          style={{ fontFamily: fonts.display, fontSize: 12, color: palette.ink }}
+          style={{
+            fontFamily: fonts.display,
+            fontSize: 12,
+            color: palette.ink,
+          }}
         >
           {name}
         </Text>
@@ -561,8 +575,20 @@ function ReportPoster({
           right: 20,
           top: 362 + safeTop,
           flexDirection: "row",
+          // İki sıraya izin veriliyor ve rozetler DARALMIYOR: daraltmak spor
+          // adını "Runni…" diye kesiyordu. En fazla 4 rozet var (3 spor + seri)
+          // ve en geniş adlarda bile sıraya ikişer tanesi sığdığı için blok
+          // hiçbir koşulda 2 sırayı aşmıyor.
+          //
+          // Bu blok da altındaki istatistik kartı da mutlak konumlu, yani
+          // itişmiyorlar: taşan sıra doğrudan kartın arkasına girer. O yüzden
+          // iki sıralık yer burada açılıyor — dikey dolgu ve sıra arası boşluk
+          // kısıldı, istatistik kartı da biraz aşağı alındı (bkz. `bottom`).
+          // Rozetler yıl filigranının üstüne oturuyor; filigran arka plan
+          // katmanı olduğu için bu kasıtlı, boş duran bandı da dolduruyor.
           flexWrap: "wrap",
-          gap: 8,
+          columnGap: 8,
+          rowGap: 6,
           alignItems: "flex-start",
         }}
       >
@@ -570,10 +596,12 @@ function ReportPoster({
           <View
             key={sport.slug}
             style={{
+              flexShrink: 0,
               borderRadius: 999,
-              paddingVertical: 7,
+              paddingVertical: 6,
               paddingHorizontal: 12,
-              backgroundColor: index === 0 ? palette.lime : palette.surfaceRaised,
+              backgroundColor:
+                index === 0 ? palette.lime : palette.surfaceRaised,
               transform: [{ rotate: tilts[index] ?? "0deg" }],
             }}
           >
@@ -592,8 +620,9 @@ function ReportPoster({
         {streakWeeks > 0 ? (
           <View
             style={{
+              flexShrink: 0,
               borderRadius: 999,
-              paddingVertical: 7,
+              paddingVertical: 6,
               paddingHorizontal: 12,
               backgroundColor: palette.ink,
               transform: [{ rotate: "3deg" }],
@@ -601,7 +630,11 @@ function ReportPoster({
           >
             <Text
               numberOfLines={1}
-              style={{ fontFamily: fonts.display, fontSize: 12, color: palette.canvas }}
+              style={{
+                fontFamily: fonts.display,
+                fontSize: 12,
+                color: palette.canvas,
+              }}
             >
               {t("streak.badge", { count: streakWeeks })}
             </Text>
@@ -614,7 +647,9 @@ function ReportPoster({
           position: "absolute",
           left: 20,
           right: 20,
-          bottom: 66 + safeBottom,
+          // Rozet satırı iki sıraya çıkabildiği için kart 6 piksel aşağıda:
+          // yukarısı mutlak konumlu ve itişmediğinden yer burada açılıyor.
+          bottom: 60 + safeBottom,
           backgroundColor: palette.canvas,
           borderWidth: 1,
           borderColor: palette.line,
@@ -665,7 +700,10 @@ function ReportPoster({
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-          <Image source={LOGO} style={{ width: 19, height: 19, borderRadius: 5 }} />
+          <Image
+            source={LOGO}
+            style={{ width: 19, height: 19, borderRadius: 5 }}
+          />
           <Text
             style={{
               fontFamily: fonts.display,

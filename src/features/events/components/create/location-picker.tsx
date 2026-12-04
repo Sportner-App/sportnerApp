@@ -62,6 +62,7 @@ export function LocationPicker({
     setQuery,
     suggestions,
     isSearching,
+    searchFailed,
     isResolving,
     resolveSuggestion,
     resolvePoint,
@@ -263,6 +264,21 @@ export function LocationPicker({
                 </Pressable>
               ))}
             </Animated.View>
+          )}
+
+          {searchFailed && !isSearching && suggestions.length === 0 && (
+            <View className="mt-2 rounded-2xl border border-border-default bg-surface-secondary">
+              <View className="flex-row items-center gap-2.5 px-3.5 py-3">
+                <FontAwesome6
+                  name="triangle-exclamation"
+                  size={12}
+                  color={themeColors.text.tertiary}
+                />
+                <Text className="flex-1 font-body text-caption text-text-secondary">
+                  {tLocation("searchFailed")}
+                </Text>
+              </View>
+            </View>
           )}
         </View>
 

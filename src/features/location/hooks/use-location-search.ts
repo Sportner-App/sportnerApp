@@ -16,6 +16,9 @@ export function useLocationSearch(selectedAddress: string) {
   const [query, setQuery] = useState(selectedAddress);
   const [suggestions, setSuggestions] = useState<LocationSuggestion[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  // Boş liste "sonuç yok" demektir; bu bayrak "istek başarısız" demektir.
+  // Kullanıcıya farklı şeyler söylemeleri gerektiği için ayrı tutulur.
+  const [searchFailed, setSearchFailed] = useState(false);
   const [isResolving, setIsResolving] = useState(false);
   const requestId = useRef(0);
 
@@ -29,11 +32,13 @@ export function useLocationSearch(selectedAddress: string) {
     if (trimmed.length < 2 || trimmed === selectedAddress.trim()) {
       setSuggestions([]);
       setIsSearching(false);
+      setSearchFailed(false);
       return;
     }
 
     const currentRequest = ++requestId.current;
     setIsSearching(true);
+    setSearchFailed(false);
 
     const timer = setTimeout(async () => {
       try {
@@ -45,6 +50,7 @@ export function useLocationSearch(selectedAddress: string) {
       } catch {
         if (currentRequest === requestId.current) {
           setSuggestions([]);
+          setSearchFailed(true);
         }
       } finally {
         if (currentRequest === requestId.current) {
@@ -98,6 +104,7 @@ export function useLocationSearch(selectedAddress: string) {
     setQuery,
     suggestions,
     isSearching,
+    searchFailed,
     isResolving,
     resolveSuggestion,
     resolvePoint,

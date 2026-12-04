@@ -54,7 +54,12 @@ export function EventShareSheet({
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       // Hedeften bağımsız: bu başlık yalnızca sistem paylaşım sayfasında
       // ("Diğer" ve yedek yol) görünüyor, Instagram'a özel olamaz.
-      await shareImage(uri, target, t("share.imageDialogTitle"));
+      await shareImage(
+        uri,
+        target,
+        t("share.imageDialogTitle"),
+        t("share.shareMessage", { title: event.title, url: eventUrl }),
+      );
     } catch (error) {
       showToast({
         type: "error",

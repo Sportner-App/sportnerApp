@@ -2,5 +2,6 @@
   "resolveFailed": "Could not load location details.",
   "locationLabel": "Location",
   "mapUnavailable": "The map is currently unavailable.",
-  "mapUnavailableHint": "You can pick the location from the search field above."
+  "mapUnavailableHint": "You can pick the location from the search field above.",
+  "searchFailed": "Couldn't load location suggestions. Check your connection and try again."
 }

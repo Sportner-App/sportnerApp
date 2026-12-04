@@ -198,6 +198,7 @@
     "share": "Share",
     "shareFailed": "Couldn't share the report",
     "shareUnavailable": "Sharing isn't available on this device.",
+    "shareMessage": "My {{year}} sport report — Sportner",
     "readyTitle": "Your {{year}} sport report is ready",
     "readyBody": "See what you did this year and share it to your story if you like.",
     "screenTitle": "My Sport Report",

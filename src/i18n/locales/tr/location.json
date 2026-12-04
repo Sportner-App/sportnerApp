@@ -2,5 +2,6 @@
   "resolveFailed": "Konum detayı alınamadı.",
   "locationLabel": "Konum",
   "mapUnavailable": "Harita şu anda kullanılamıyor.",
-  "mapUnavailableHint": "Konumu yukarıdaki arama alanından seçebilirsin."
+  "mapUnavailableHint": "Konumu yukarıdaki arama alanından seçebilirsin.",
+  "searchFailed": "Konum önerileri alınamadı. Bağlantını kontrol edip tekrar dene."
 }

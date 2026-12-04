@@ -13,13 +13,14 @@ export type ImageShareTarget = "instagramStory" | "whatsapp" | "other";
  *   yerleşir; kullanıcının yalnızca paylaşa basması kalır. Meta App ID yoksa
  *   ya da Instagram yüklü değilse sistem paylaşım sayfasına düşer.
  * - WhatsApp: Android'de doğrudan sohbet seçimi; iOS'ta WhatsApp'ın kendi
- *   gönderme ekranı.
+ *   gönderme ekranı. `message` boş geçilemez, sebebi aşağıda.
  * - Diğer: sistem paylaşım sayfası.
  */
 export async function shareImage(
   uri: string,
   target: ImageShareTarget,
   dialogTitle: string,
+  message: string,
 ) {
   const fileUri = uri.startsWith("file://") ? uri : `file://${uri}`;
 
@@ -38,6 +39,14 @@ export async function shareImage(
     if (target === "whatsapp") {
       await Share.shareSingle({
         social: Social.Whatsapp,
+        // `message` görsel paylaşımında işlevsiz görünüyor ama ZORUNLU:
+        // kütüphanenin iOS tarafı (WhatsAppShare.m > isAbleToSendMessage)
+        // bu alan yoksa promise'i ne çözüyor ne reddediyor, sessizce erken
+        // dönüyor. O zaman çağıran taraftaki `await` sonsuza kadar bekliyor
+        // ve `finally` hiç çalışmadığı için buton spinner'da kilitleniyor.
+        // Android'de aynı alan yalnızca EXTRA_TEXT (altyazı) oluyor,
+        // paylaşımın tipini (image/png) değiştirmiyor.
+        message,
         url: fileUri,
         type: "image/png",
         filename: "sportner",
