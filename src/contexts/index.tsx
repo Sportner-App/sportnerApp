@@ -5,6 +5,7 @@ import { AuthProvider } from "@/features/auth/session/auth-provider";
 import { FirstLaunchProvider } from "@/features/first-launch/first-launch-provider";
 import { LanguageSyncBridge } from "@/features/auth/session/language-sync-bridge";
 import { PendingAttendancePrompt } from "@/features/events/components/pending-attendance-prompt";
+import { CampaignOptInPrompt } from "@/features/notifications/components/campaign-opt-in-prompt";
 import { PushNotificationsProvider } from "@/features/notifications/push-notifications-provider";
 import { SessionProvider } from "@/features/auth/session/session-provider";
 import { ToastProvider } from "./toast-provider";
@@ -18,7 +19,9 @@ export function AppProviders({ children }: PropsWithChildren) {
             <LanguageSyncBridge>
               <PushNotificationsProvider>
                 <PendingAttendancePrompt>
-                  <UpdateAvailablePrompt>{children}</UpdateAvailablePrompt>
+                  <UpdateAvailablePrompt>
+                    <CampaignOptInPrompt>{children}</CampaignOptInPrompt>
+                  </UpdateAvailablePrompt>
                 </PendingAttendancePrompt>
               </PushNotificationsProvider>
             </LanguageSyncBridge>

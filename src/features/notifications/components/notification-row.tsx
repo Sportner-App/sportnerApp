@@ -34,7 +34,8 @@ const TYPE_ICONS: Partial<Record<number, string>> = {
   [TYPE.districtLeaderTaken]: "crown",
   [TYPE.monthlyRecapReady]: "chart-simple",
   [TYPE.yearlyRecapReady]: "chart-simple",
-  [TYPE.announcement]: "bullhorn",
+  [TYPE.campaign]: "bullhorn",
+  [TYPE.serviceAnnouncement]: "circle-info",
   [TYPE.system]: "bell",
 };
 

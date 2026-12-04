@@ -33,6 +33,7 @@ import type {
   MonthlyRecapSport,
 } from "@/features/recaps/types";
 import { sportIconForSlug } from "@/features/sports/sports";
+import { claimPromptSlot } from "@/lib/prompt-slot";
 
 /** Modalda gösterilen özet; aylık ve yıllık aynı kalıba indiriliyor. */
 type Reveal = {
@@ -120,6 +121,11 @@ export function RecapRevealModal() {
       cancelled = true;
     };
   }, [isAuthenticated, isTourVisible, router]);
+
+  useEffect(() => {
+    if (!visible) return;
+    return claimPromptSlot();
+  }, [visible]);
 
   if (!reveal) {
     return null;

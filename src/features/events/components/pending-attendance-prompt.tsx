@@ -23,6 +23,7 @@ import type { PendingAttendanceEvent } from "@/features/events/types";
 
 import { useAuth } from "@/features/auth/session/auth-context";
 import { useToast } from "@/contexts/toast-provider";
+import { claimPromptSlot } from "@/lib/prompt-slot";
 
 type Mode = "prompt" | "checklist";
 
@@ -79,6 +80,12 @@ export function PendingAttendancePrompt({ children }: PropsWithChildren) {
 
     return () => subscription.remove();
   }, [refreshQueue]);
+
+  const isShowing = current != null;
+  useEffect(() => {
+    if (!isShowing) return;
+    return claimPromptSlot();
+  }, [isShowing]);
 
   const resetForNext = useCallback(() => {
     setMode("prompt");

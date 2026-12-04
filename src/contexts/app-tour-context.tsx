@@ -13,6 +13,7 @@ import {
 import type { View } from "react-native";
 
 import { STORAGE_KEYS } from "@/constants/storage-keys";
+import { claimPromptSlot } from "@/lib/prompt-slot";
 
 export type AppTourTarget = "create" | "conversations" | "discover";
 
@@ -112,6 +113,14 @@ export function AppTourProvider({
       startListener = null;
     };
   }, []);
+
+  // Tur görünürken açılış kartları (katılım onayı, güncelleme, yıllık özet,
+  // kampanya izni) üstüne binmesin. Kilidi her kartın ayrı ayrı turu
+  // sorgulaması yerine burada almak, sonradan eklenecek kartları da kapsar.
+  useEffect(() => {
+    if (!isVisible) return;
+    return claimPromptSlot();
+  }, [isVisible]);
 
   const value = useMemo<AppTourContextValue>(
     () => ({

@@ -16,6 +16,7 @@ import { Button } from "@/components/button";
 import { STORAGE_KEYS } from "@/constants/storage-keys";
 import { getLatestIosRelease } from "@/features/app-release/services/app-release-service";
 import { isVersionBelow } from "@/features/app-release/version";
+import { claimPromptSlot } from "@/lib/prompt-slot";
 
 type AvailableUpdate = { version: string; storeUrl: string };
 
@@ -72,6 +73,12 @@ export function UpdateAvailablePrompt({ children }: PropsWithChildren) {
 
     return () => subscription.remove();
   }, [check]);
+
+  const isShowing = update != null;
+  useEffect(() => {
+    if (!isShowing) return;
+    return claimPromptSlot();
+  }, [isShowing]);
 
   const handleLater = () => {
     if (update) {

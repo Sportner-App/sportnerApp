@@ -44,8 +44,8 @@ export function NotificationSettingsScreen() {
         for (const type of ALL_GROUPED_TYPES) {
           next[type] = true;
         }
-        // Duyuru/kampanya açık izin gerektirir (Apple 4.5.4): satır yoksa kapalı.
-        next[NOTIFICATION_TYPE.announcement] = false;
+        // Kampanya açık izin gerektirir (Apple 4.5.4): satır yoksa kapalı.
+        next[NOTIFICATION_TYPE.campaign] = false;
         for (const setting of settings) {
           next[setting.notificationType] = setting.pushEnabled;
         }
@@ -84,8 +84,8 @@ export function NotificationSettingsScreen() {
       await updateNotificationSettings(
         group.types.map((type) => ({
           notificationType: type,
-          // Duyuru izni kapatılınca uygulama içi bildirimi de kapanır; diğer gruplarda uygulama içi hep açık.
-          inAppEnabled: type === NOTIFICATION_TYPE.announcement ? enabled : true,
+          // Kampanya izni kapatılınca uygulama içi bildirimi de kapanır; diğer gruplarda uygulama içi hep açık.
+          inAppEnabled: type === NOTIFICATION_TYPE.campaign ? enabled : true,
           pushEnabled: enabled,
           emailEnabled: false,
         })),

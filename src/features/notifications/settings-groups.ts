@@ -20,7 +20,8 @@ export type NotificationGroupKey =
   | "organizations"
   | "achievements"
   | "reminders"
-  | "announcements";
+  | "serviceAnnouncements"
+  | "campaigns";
 
 export type NotificationGroup = {
   key: NotificationGroupKey;
@@ -110,10 +111,17 @@ export const NOTIFICATION_GROUPS = [
       T.challengeEndingSoon,
     ],
   },
+  // Ayrı gruplar: aynı gruptaki türler birlikte açılıp kapandığı için hizmet
+  // duyurusunu açmak kampanyayı da açardı. Tanıtım izni ayrı verilmek zorunda.
   {
-    key: "announcements",
+    key: "serviceAnnouncements",
+    icon: "circle-info",
+    types: [T.serviceAnnouncement],
+  },
+  {
+    key: "campaigns",
     icon: "bullhorn",
-    types: [T.announcement],
+    types: [T.campaign],
   },
 ] as const satisfies readonly NotificationGroup[];
 

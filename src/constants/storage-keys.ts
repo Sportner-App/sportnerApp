@@ -22,4 +22,5 @@ export const STORAGE_KEYS = {
   dismissedProgressNudge: "sportner:dismissed-progress-nudge",
   seenRecapReveal: "sportner:seen-recap-reveal",
   seenYearlyRecapReveal: "sportner:seen-yearly-recap-reveal",
+  campaignOptInAsked: "sportner:campaign-opt-in-asked",
 } as const;

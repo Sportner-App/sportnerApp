@@ -45,9 +45,13 @@
         "title": "Reminders",
         "description": "When your streak is at risk, your weekly goal is close, new events open in your sports, or challenges start and end. At most one a day."
       },
-      "announcements": {
-        "title": "Announcements and offers",
-        "description": "News, event suggestions and offers from Sportner. You can turn this off anytime."
+      "serviceAnnouncements": {
+        "title": "Service announcements",
+        "description": "Maintenance, outages and important product updates. Turning this off means you may miss planned downtime notices."
+      },
+      "campaigns": {
+        "title": "Campaigns",
+        "description": "Promotions and campaigns from Sportner. Off by default."
       }
     }
   },
@@ -125,7 +129,15 @@
     "47": "Monthly district crown",
     "48": "Your monthly recap is ready",
     "49": "Your year in review is ready",
-    "50": "Announcements and offers"
+    "50": "Campaigns",
+    "51": "Service announcements"
+  },
+  "campaignOptIn": {
+    "title": "Stay in the loop on campaigns",
+    "body": "Want campaign, discount and special event updates from Sportner? You can turn these off any time in notification settings.",
+    "accept": "Turn on campaigns",
+    "decline": "Not now",
+    "failed": "Couldn't turn on campaign notifications."
   },
   "push": {
     "channelName": "Sportner Notifications",
