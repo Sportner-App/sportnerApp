@@ -15,6 +15,18 @@ kalıcı değildir ve EAS build'ine hiç gitmez.** Değişikliği yerel dev buil
 hemen görmek istiyorsan `ios/Sportner/Info.plist` gibi dosyaları elle
 eşitleyebilirsin, ama kaynak her zaman `app.json` olmalı.
 
+### Tek istisna: proguard kuralları `app.config.js`'te
+
+`expo-build-properties` ayarı (R8 minify + keep kuralları) `app.config.js`
+içindeki plugin dizisinde duruyor, `app.json`'da değil. Sebep biçimsel:
+`extraProguardRules` çok satırlı bir metin ve JSON'da `\n` kaçışlarıyla
+yazılınca okunamaz hale geliyor, ayrıca hangi kuralın neden eklendiğini
+anlatan yorum satırları JSON'a konamıyor.
+
+Yani bir native ayarı ararken `app.json`'da bulamazsan `app.config.js`'in
+`plugins` dizisine de bak — orası zaten google-signin, `@rnmapbox/maps` ve
+`withAndroidPackageQueries` girdilerini de tutuyor.
+
 ### İzin metinleri plugin ayarlarında tutulur
 
 `expo-image-picker` ve `expo-location` gibi config plugin'leri prebuild
