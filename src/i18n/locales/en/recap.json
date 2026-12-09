@@ -18,6 +18,11 @@
     "partner": "Played most with",
     "partnerValue_one": "{{name}} · {{count}} event",
     "partnerValue_other": "{{name}} · {{count}} events",
+    "sportCount_one": "{{count}} event",
+    "sportCount_other": "{{count}} events",
+    "partnerShort": "Most with",
+    "partnerCount_one": "{{count}} event together",
+    "partnerCount_other": "{{count}} events together",
     "district": "Top district",
     "weekday": "Favourite day"
   },

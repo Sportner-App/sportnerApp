@@ -18,6 +18,11 @@
     "partner": "En çok birlikte oynadığın",
     "partnerValue_one": "{{name}} · {{count}} etkinlik",
     "partnerValue_other": "{{name}} · {{count}} etkinlik",
+    "sportCount_one": "{{count}} etkinlik",
+    "sportCount_other": "{{count}} etkinlik",
+    "partnerShort": "En çok birlikte",
+    "partnerCount_one": "{{count}} etkinlik birlikte",
+    "partnerCount_other": "{{count}} etkinlik birlikte",
     "district": "En çok oynadığın semt",
     "weekday": "En sevdiğin gün"
   },

@@ -73,7 +73,17 @@ export function PosterStatStrip({
             <View style={{ width: 1, marginHorizontal: compact ? 8 : 12, backgroundColor: palette.line }} />
           ) : null}
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ fontFamily: fonts.display, fontSize: compact ? 22 : 26, color: palette.ink }}>
+            {/*
+              Değer her zaman sayı değil: davetiyedeki şeritte gün adı
+              ("Cumartesi") basılıyor ve üç sütuna bölünmüş dar alanda tek
+              satıra sığmıyor. Sığdırma olmadan kelime ortadan bölünüyordu.
+            */}
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+              style={{ fontFamily: fonts.display, fontSize: compact ? 22 : 26, color: palette.ink }}
+            >
               {stat.value}
             </Text>
             <Text

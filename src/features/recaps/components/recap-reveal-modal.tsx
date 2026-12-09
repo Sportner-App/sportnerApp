@@ -4,7 +4,7 @@ import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Modal, Pressable, View } from "react-native";
+import { Modal, Pressable, useWindowDimensions, View } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -16,9 +16,11 @@ import {
   PosterBackdrop,
   useCountUp,
 } from "@/features/profile/components/sport-report-card";
+import { useProfile } from "@/features/profile/hooks/use-profile";
 import {
   currentIstanbulMonth,
   formatRecapMonth,
+  formatWeekday,
   istanbulDayOfMonth,
   RECAP_READY_DAY,
   shiftMonth,
@@ -32,6 +34,8 @@ import type {
   MonthlyRecapPartner,
   MonthlyRecapSport,
 } from "@/features/recaps/types";
+import { PosterStatStrip } from "@/features/recaps/components/poster-parts";
+import { Polaroid } from "@/features/recaps/components/recap-poster";
 import { sportIconForSlug } from "@/features/sports/sports";
 import { claimPromptSlot } from "@/lib/prompt-slot";
 
@@ -43,6 +47,9 @@ type Reveal = {
   minutesPlayed: number;
   topSport: MonthlyRecapSport | undefined;
   topPartner: MonthlyRecapPartner | null | undefined;
+  topDistrict: string | null;
+  busiestWeekday: number | null;
+  teammatesCount: number;
   open: () => void;
 };
 
@@ -90,6 +97,9 @@ export function RecapRevealModal() {
                 minutesPlayed: recap.minutesPlayed,
                 topSport: recap.topSports[0],
                 topPartner: recap.topPartners[0],
+                topDistrict: recap.topDistrict,
+                busiestWeekday: recap.busiestWeekday,
+                teammatesCount: recap.teammatesCount,
                 open: () => router.push({ pathname: "/recap/year", params: { year: String(year) } }),
               });
               return;
@@ -111,6 +121,9 @@ export function RecapRevealModal() {
           minutesPlayed: recap.minutesPlayed,
           topSport: recap.topSports[0],
           topPartner: recap.topPartner,
+          topDistrict: recap.topDistrict,
+          busiestWeekday: recap.busiestWeekday,
+          teammatesCount: recap.teammatesCount,
           open: () => router.push({ pathname: "/recap", params: { month: recap.month } }),
         });
       } catch {
@@ -166,6 +179,7 @@ function RevealContent({
   onClose: () => void;
   t: ReturnType<typeof useTranslation<"recap">>["t"];
 }) {
+  const { height: windowHeight } = useWindowDimensions();
   const events = useCountUp(reveal.eventsPlayed, true);
   const hours =
     reveal.kind === "year"
@@ -173,20 +187,48 @@ function RevealContent({
       : Math.round((reveal.minutesPlayed / 60) * 10) / 10;
   const lead = reveal.topSport;
 
-  const teasers: { icon: string; text: string }[] = [
-    { icon: "stopwatch", text: t("reveal.hours", { hours }) },
+  const { user } = useAuth();
+  const { profile } = useProfile();
+  const userName = user?.fullName || user?.username || "";
+  // Oturumdaki avatar güvenilir değil, profil asıl kaynak (bkz. glass-tab-bar).
+  const userPhoto = profile?.avatarUrl ?? user?.avatarUrl ?? null;
+  const partnerPhoto = reveal.topPartner?.profileImageUrl ?? null;
+  const hasPartnerPhoto = Boolean(reveal.topPartner && partnerPhoto);
+  const hasPhotos = Boolean(userPhoto) || hasPartnerPhoto;
+  const partnerName = reveal.topPartner?.fullName || reveal.topPartner?.username || "";
+
+  const badge = (
+    <View
+      style={{
+        width: 64,
+        height: 64,
+        borderRadius: 32,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: palette.lime,
+      }}
+    >
+      <Text style={{ fontFamily: fonts.display, fontSize: 26, color: palette.canvas }}>{events}</Text>
+    </View>
+  );
+
+  // Modal kaydırılmıyor: iPhone SE gibi 667pt ekranda sabit 210pt'lik
+  // fotoğraf alanı bloklarla birlikte ekranı aşıyor ve alttaki buton
+  // kırpılıyordu. Alan ekran yüksekliğine göre kısılır, büyük ekranda 210.
+  const photoAreaHeight = Math.min(210, Math.round(windowHeight * 0.26));
+
+  const pills: { icon: string; text: string }[] = [];
+  if (lead) pills.push({ icon: sportIconForSlug(lead.slug), text: lead.name });
+  if (reveal.topDistrict) pills.push({ icon: "location-dot", text: reveal.topDistrict });
+
+  const stripStats = [
+    { value: String(hours), label: t("stats.hours") },
+    { value: String(reveal.teammatesCount), label: t("year.stats.teammates") },
+    {
+      value: reveal.busiestWeekday !== null ? formatWeekday(reveal.busiestWeekday) : "—",
+      label: t("highlights.weekday"),
+    },
   ];
-  if (lead) {
-    teasers.push({ icon: sportIconForSlug(lead.slug), text: t("reveal.sport", { sport: lead.name }) });
-  }
-  if (reveal.topPartner) {
-    teasers.push({
-      icon: "user-group",
-      text: t("reveal.partner", {
-        name: reveal.topPartner.fullName || reveal.topPartner.username,
-      }),
-    });
-  }
 
   return (
     <View
@@ -239,48 +281,88 @@ function RevealContent({
           {t(reveal.kind === "year" ? "year.reveal.title" : "reveal.title")}
         </Animated.Text>
 
-        <Animated.View entering={ZoomIn.springify().delay(550)}>
+        <Animated.View entering={ZoomIn.springify().delay(550)} style={{ gap: 10 }}>
+          {hasPhotos ? (
+            <View style={{ height: photoAreaHeight, alignItems: "center", justifyContent: "center" }}>
+              {hasPartnerPhoto ? (
+                <View style={{ width: "100%", height: "100%" }}>
+                  <View style={{ position: "absolute", left: 14, top: 0 }}>
+                    <Polaroid uri={userPhoto} name={userName} width={136} rotate="-6deg" />
+                  </View>
+                  <View style={{ position: "absolute", right: 14, bottom: 0 }}>
+                    <Polaroid uri={partnerPhoto} name={partnerName} width={116} rotate="5deg" />
+                  </View>
+                  <View style={{ position: "absolute", left: "50%", top: 78, marginLeft: -32 }}>
+                    {badge}
+                  </View>
+                </View>
+              ) : (
+                <View>
+                  <Polaroid
+                    uri={userPhoto}
+                    name={userName}
+                    width={150}
+                    rotate="-5deg"
+                  />
+                  <View style={{ position: "absolute", right: -28, bottom: -10 }}>{badge}</View>
+                </View>
+              )}
+            </View>
+          ) : (
+            <Text
+              style={{
+                fontFamily: fonts.display,
+                fontSize: 128,
+                lineHeight: 134,
+                letterSpacing: -4,
+                color: palette.lime,
+              }}
+            >
+              {events}
+            </Text>
+          )}
           <Text
             style={{
-              fontFamily: fonts.display,
-              fontSize: 128,
-              lineHeight: 134,
-              letterSpacing: -4,
-              color: palette.lime,
+              fontFamily: fonts.bodyBold,
+              fontSize: 18,
+              color: palette.ink,
+              textAlign: hasPhotos ? "center" : "left",
             }}
           >
-            {events}
-          </Text>
-          <Text style={{ fontFamily: fonts.bodyBold, fontSize: 18, color: palette.ink }}>
             {t("heroLabel", { count: reveal.eventsPlayed })}
           </Text>
         </Animated.View>
 
-        <View style={{ gap: 10, marginTop: 6 }}>
-          {teasers.map((item, index) => (
-            <Animated.View
-              key={item.text}
-              entering={FadeInDown.duration(450).delay(900 + index * 180)}
-              style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
-            >
-              <View
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 15,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: palette.surfaceRaised,
-                }}
-              >
-                <FontAwesome6 name={item.icon} size={12} color={palette.lime} />
-              </View>
-              <Text style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: palette.ink }}>
-                {item.text}
-              </Text>
-            </Animated.View>
-          ))}
-        </View>
+        <Animated.View entering={FadeInDown.duration(450).delay(900)} style={{ gap: 12 }}>
+          {pills.length > 0 ? (
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              {pills.map((pill) => (
+                <View
+                  key={pill.icon}
+                  style={{
+                    flex: 1,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 8,
+                    borderRadius: 999,
+                    paddingVertical: 10,
+                    paddingHorizontal: 14,
+                    backgroundColor: palette.lime,
+                  }}
+                >
+                  <FontAwesome6 name={pill.icon} size={13} color={palette.canvas} />
+                  <Text
+                    numberOfLines={1}
+                    style={{ flex: 1, fontFamily: fonts.bodyBold, fontSize: 14, color: palette.canvas }}
+                  >
+                    {pill.text}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          <PosterStatStrip stats={stripStats} compact />
+        </Animated.View>
       </View>
 
       <Animated.View entering={FadeInDown.duration(450).delay(1500)} style={{ gap: 12 }}>

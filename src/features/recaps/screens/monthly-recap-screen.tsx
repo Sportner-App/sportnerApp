@@ -4,7 +4,7 @@ import * as Sharing from "expo-sharing";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, View } from "react-native";
+import { Image, Pressable, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import ViewShot, { captureRef } from "react-native-view-shot";
 
@@ -23,8 +23,10 @@ import {
   formatRecapMonth,
   shiftMonth,
 } from "@/features/recaps/format";
+import { useProfile } from "@/features/profile/hooks/use-profile";
 import { getMonthlyRecap } from "@/features/recaps/services/recaps-service";
 import type { MonthlyRecap } from "@/features/recaps/types";
+import { resolveMediaUrl } from "@/utils/media-url";
 
 /** Aylık özet: ay seçici, poster ve hikâye olarak paylaşma. */
 export function MonthlyRecapScreen() {
@@ -41,6 +43,10 @@ export function MonthlyRecapScreen() {
   const [attempt, setAttempt] = useState(0);
   const [sharing, setSharing] = useState(false);
   const storyRef = useRef<View>(null);
+  const { profile } = useProfile();
+  // Oturumdaki kullanıcıda avatar her zaman dolu değil (giriş yanıtı taşımıyor
+  // ya da bayat kalıyor); asıl kaynak profil. Tab bar da aynı sırayı kullanıyor.
+  const photoUrl = profile?.avatarUrl ?? user?.avatarUrl ?? null;
   const name = user?.fullName || user?.username || "";
 
   useEffect(() => {
@@ -71,6 +77,22 @@ export function MonthlyRecapScreen() {
       if (!(await Sharing.isAvailableAsync())) {
         throw new Error(t("shareUnavailable"));
       }
+      // captureRef uzaktaki görseller inmemişse boş çerçeve yakalayabilir; o yüzden
+      // önce önbelleğe indirmeyi bekleriz. Hata paylaşımı engellemez: fotoğrafsız
+      // paylaşmak hiç paylaşamamaktan iyidir.
+      const photos = [photoUrl, recap?.topPartner?.profileImageUrl].filter(
+        (url): url is string => Boolean(url),
+      );
+      // Bekleme süreli: yanıt vermeyen bir sunucuda Promise.all platformun ağ
+      // zaman aşımına kadar (iOS'ta onlarca saniye) asılı kalıyor ve kullanıcı
+      // bu süre boyunca dönen bir butona bakıyordu. 3 saniye dolunca
+      // fotoğrafsız da olsa paylaşıma devam ederiz.
+      await Promise.race([
+        Promise.all(photos.map((url) => Image.prefetch(resolveMediaUrl(url)))),
+        new Promise((resolve) => setTimeout(resolve, 3000)),
+      ]).catch(() => {
+        // Yutulur, paylaşıma devam.
+      });
       const uri = await captureRef(storyRef, {
         format: "png",
         quality: 1,
@@ -119,7 +141,7 @@ export function MonthlyRecapScreen() {
         <ScreenLoader label={t("loading")} />
       ) : recap?.isReady ? (
         <Animated.View key={month} entering={FadeIn.duration(300)} className="gap-md">
-          <RecapPoster recap={recap} name={name} animated />
+          <RecapPoster recap={recap} name={name} photoUrl={photoUrl} animated />
           <Button
             label={t("share")}
             icon="arrow-up-from-bracket"
@@ -132,7 +154,7 @@ export function MonthlyRecapScreen() {
 
           <View pointerEvents="none" className="absolute -left-[5000px] top-0">
             <ViewShot ref={storyRef} options={{ format: "png" }}>
-              <RecapPoster recap={recap} name={name} story />
+              <RecapPoster recap={recap} name={name} photoUrl={photoUrl} story />
             </ViewShot>
           </View>
         </Animated.View>
