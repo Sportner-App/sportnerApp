@@ -9,6 +9,7 @@ export { KeyboardDock } from "./keyboard-dock";
 export { KeyboardScrollView } from "./keyboard-scroll-view";
 export { SendIconButton } from "./send-icon-button";
 export { BrandMark } from "./brand-mark";
+export { SportnerMark } from "./sportner-mark";
 export { Button } from "./button";
 export { Chip } from "./chip";
 export { DateField } from "./date-field";

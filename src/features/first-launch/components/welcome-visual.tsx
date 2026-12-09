@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import Animated from "react-native-reanimated";
 
 import { heroFadeScale, heroFadeUp } from "./hero-enter";
-import { AppText as Text } from "@/components";
+import { AppText as Text, SportnerMark } from "@/components";
 import { themeColors } from "@/constants/theme";
 
 function Initials({
@@ -68,7 +68,12 @@ export function WelcomeVisual() {
           entering={heroFadeScale(220, 0, 0.94)}
           className="z-10 h-28 w-28 items-center justify-center rounded-[36px] border border-brand-primary/35 bg-brand-primary/15"
         >
-          <Text className="font-display text-6xl text-brand-primary">S</Text>
+          {/*
+            Uygulama ikonunun aynısı: kullanıcı ana ekranda bu işareti görüp
+            uygulamayı açıyor, karşısına başka bir "S" çıkmamalı. Font harfi
+            yerine ikonun kendi geometrisi kullanılıyor.
+          */}
+          <SportnerMark size={84} />
         </Animated.View>
 
         <SportChip

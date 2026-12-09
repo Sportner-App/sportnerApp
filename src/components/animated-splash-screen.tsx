@@ -1,4 +1,3 @@
-import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useRef } from "react";
 import { StyleSheet, View } from "react-native";
@@ -6,10 +5,8 @@ import { useTranslation } from "react-i18next";
 import Animated, {
   Easing,
   FadeIn,
-  FadeInUp,
   ReduceMotion,
   runOnJS,
-  type SharedValue,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -21,112 +18,37 @@ import Animated, {
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 
 import { fonts, palette, themeColors } from "@/constants/theme";
-import type { IconName } from "@/types/components";
 import { AppText as Text } from "@/components/app-text";
+import { SportnerMark } from "@/components/sportner-mark";
 
 type AnimatedSplashScreenProps = {
   onFinish: () => void;
 };
 
-const SPORT_CHIPS: { icon: IconName; label: string; angle: number }[] = [
-  { icon: "futbol", label: "Futbol", angle: -90 },
-  { icon: "person-running", label: "Koşu", angle: 30 },
-  { icon: "table-tennis-paddle-ball", label: "Tenis", angle: 150 },
-];
-
-const CHIP_START_RADIUS = 360;
-const CHIP_END_RADIUS = 104;
-const CHIP_ENTRY_DELAY = 100;
-const CHIP_STAGGER_MS = 140;
-const CHIP_ENTRY_MS = 780;
-const HOLD_MS = 1650;
+/*
+ * Süreler native splash ile birlikte düşünülmeli: kullanıcı bu ekranı sıfırdan
+ * görmüyor, zaten ekranda duran işaretin üstüne halkalar ve yazı solarak
+ * biniyor. O yüzden bekleme payı az; toplam açılış ~2,5 saniyeyi geçmemeli.
+ */
+const HOLD_MS = 1100;
 const EXIT_MS = 350;
-
-function SplashSportChip({
-  chip,
-  index,
-  orbit,
-  reducedMotion,
-}: {
-  chip: (typeof SPORT_CHIPS)[number];
-  index: number;
-  orbit: SharedValue<number>;
-  reducedMotion: boolean;
-}) {
-  // Uçuş mesafesi hareket; solma değil. Reduce motion'da chip'i son konumunda
-  // başlatıp yalnızca opaklığı animasyonluyoruz.
-  const progress = useSharedValue(reducedMotion ? 1 : 0);
-  const appear = useSharedValue(0);
-  const radians = (chip.angle * Math.PI) / 180;
-
-  useEffect(() => {
-    const delay = CHIP_ENTRY_DELAY + index * CHIP_STAGGER_MS;
-
-    appear.value = withDelay(
-      delay,
-      withTiming(1, {
-        duration: CHIP_ENTRY_MS,
-        reduceMotion: ReduceMotion.Never,
-      }),
-    );
-
-    if (reducedMotion) {
-      progress.value = 1;
-      return;
-    }
-
-    progress.value = withDelay(
-      delay,
-      withTiming(1, {
-        duration: CHIP_ENTRY_MS,
-        easing: Easing.bezier(0.23, 1, 0.32, 1),
-      }),
-    );
-  }, [appear, index, progress, reducedMotion]);
-
-  const anchorStyle = useAnimatedStyle(() => {
-    const radius =
-      CHIP_START_RADIUS +
-      (CHIP_END_RADIUS - CHIP_START_RADIUS) * progress.value;
-
-    return {
-      opacity: 0.18 + appear.value * 0.82,
-      transform: [
-        { translateX: Math.cos(radians) * radius },
-        { translateY: Math.sin(radians) * radius },
-        { scale: 0.9 + progress.value * 0.1 },
-      ],
-    };
-  });
-
-  const counterOrbitStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${-orbit.value}deg` }],
-  }));
-
-  return (
-    <Animated.View style={[styles.chipAnchor, anchorStyle]}>
-      <Animated.View style={counterOrbitStyle}>
-        <View style={styles.chip}>
-          <FontAwesome6
-            name={chip.icon}
-            size={11}
-            color={themeColors.brand.primary}
-          />
-          <Text style={styles.chipLabel}>{chip.label}</Text>
-        </View>
-      </Animated.View>
-    </Animated.View>
-  );
-}
+// Halka döngüsü görünür pencereye sığmak zorunda: ekran HOLD_MS'te kapanmaya
+// başlıyor, yani 2600 ms'lik bir tur ekranda hiç tamamlanmaz. Dış halka bu
+// süreyle neredeyse tam bir tur atıyor.
+const RING_MS = 1400;
+// İç halka geriden başlıyor ki ikisi aynı anda patlamasın, dalga hissi oluşsun.
+// Gecikme HOLD_MS'in epey altında kalmalı: üstüne çıkarsa iç halka ekran
+// kapanmaya başlamadan hiç görünmez.
+const RING_PHASE_MS = 450;
 
 export function AnimatedSplashScreen({ onFinish }: AnimatedSplashScreenProps) {
   const { t } = useTranslation("components");
   const reducedMotion = useReducedMotion();
   const exit = useSharedValue(0);
-  const ringScale = useSharedValue(0.72);
-  const ringOpacity = useSharedValue(0.45);
-  const orbit = useSharedValue(0);
-  const glowPulse = useSharedValue(0.55);
+  // 0 → 1 ilerleme; ölçek ve opaklık stilde buradan türetiliyor. İç halka 1'de
+  // (görünmez) başlar ki gecikme süresince tam opaklıkta sabit durmasın.
+  const outerWave = useSharedValue(0);
+  const innerWave = useSharedValue(1);
   /**
    * Opaklığı useAnimatedStyle ile sürülen katmanların giriş solması. `entering`
    * kullanılamaz: layout animasyonu biterken opaklığı 1'de bırakıp stili ezer.
@@ -148,45 +70,16 @@ export function AnimatedSplashScreen({ onFinish }: AnimatedSplashScreenProps) {
       reduceMotion: ReduceMotion.Never,
     });
 
-    if (reducedMotion) {
-      // Nabız ve yörünge hareketini atla, dengeli bir duruşta sabitle.
-      ringScale.value = 1;
-      ringOpacity.value = 0.5;
-      glowPulse.value = 0.8;
-    } else {
-      ringScale.value = withRepeat(
-        withSequence(
-          withTiming(1.08, { duration: 1100, easing: Easing.out(Easing.quad) }),
-          withTiming(0.82, {
-            duration: 1100,
-            easing: Easing.inOut(Easing.quad),
-          }),
-        ),
+    if (!reducedMotion) {
+      const loop = withRepeat(
+        withTiming(1, { duration: RING_MS, easing: Easing.out(Easing.quad) }),
         -1,
-        true,
+        false,
       );
-
-      ringOpacity.value = withRepeat(
-        withSequence(
-          withTiming(0.72, { duration: 1100 }),
-          withTiming(0.28, { duration: 1100 }),
-        ),
-        -1,
-        true,
-      );
-
-      orbit.value = withRepeat(
-        withTiming(360, { duration: 18000, easing: Easing.linear }),
-        -1,
-      );
-
-      glowPulse.value = withRepeat(
-        withSequence(
-          withTiming(1, { duration: 1400, easing: Easing.inOut(Easing.quad) }),
-          withTiming(0.62, { duration: 1400, easing: Easing.inOut(Easing.quad) }),
-        ),
-        -1,
-        true,
+      outerWave.value = loop;
+      innerWave.value = withDelay(
+        RING_PHASE_MS,
+        withSequence(withTiming(0, { duration: 0 }), loop),
       );
     }
 
@@ -218,12 +111,10 @@ export function AnimatedSplashScreen({ onFinish }: AnimatedSplashScreenProps) {
   }, [
     exit,
     finish,
-    glowPulse,
+    innerWave,
     intro,
-    orbit,
+    outerWave,
     reducedMotion,
-    ringOpacity,
-    ringScale,
   ]);
 
   // Solma her koşulda çalışsın; reduce motion'da yalnızca kaydırma/ölçek düşer.
@@ -235,19 +126,27 @@ export function AnimatedSplashScreen({ onFinish }: AnimatedSplashScreenProps) {
     transform: [{ scale: reducedMotion ? 1 : 1 + exit.value * 0.035 }],
   }));
 
-  const pulseRingStyle = useAnimatedStyle(() => ({
-    opacity: intro.value * ringOpacity.value,
-    transform: [{ scale: ringScale.value }],
-  }));
+  /** Native splash'in düz zemini üstüne solarak gelen süs katmanları. */
+  const glowLayerStyle = useAnimatedStyle(() => ({ opacity: intro.value }));
 
-  const glowStyle = useAnimatedStyle(() => ({
-    opacity: intro.value * (0.16 + glowPulse.value * 0.14),
-    transform: [{ scale: 0.92 + glowPulse.value * 0.12 }],
-  }));
+  // Reduce motion'da halkalar sabit ölçekte ve tam opaklıkta durur.
+  const outerRingStyle = useAnimatedStyle(() =>
+    reducedMotion
+      ? { opacity: intro.value, transform: [{ scale: 1 }] }
+      : {
+          opacity: intro.value * (1 - outerWave.value),
+          transform: [{ scale: 0.86 + outerWave.value * 0.24 }],
+        },
+  );
 
-  const orbitStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${orbit.value}deg` }],
-  }));
+  const innerRingStyle = useAnimatedStyle(() =>
+    reducedMotion
+      ? { opacity: intro.value, transform: [{ scale: 1 }] }
+      : {
+          opacity: intro.value * (1 - innerWave.value),
+          transform: [{ scale: 0.86 + innerWave.value * 0.24 }],
+        },
+  );
 
   return (
     <Animated.View
@@ -257,7 +156,14 @@ export function AnimatedSplashScreen({ onFinish }: AnimatedSplashScreenProps) {
     >
       <StatusBar style="light" />
 
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {/*
+        Işıma da solarak giriyor: native splash düz zemin gösterdiği için,
+        lime hüzme bir anda belirirse arka plan "zıplar" ve geçiş ele verir.
+      */}
+      <Animated.View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, glowLayerStyle]}
+      >
         <Svg width="100%" height="100%">
           <Defs>
             <RadialGradient
@@ -267,70 +173,44 @@ export function AnimatedSplashScreen({ onFinish }: AnimatedSplashScreenProps) {
               rx="58%"
               ry="48%"
             >
-              <Stop offset="0" stopColor={palette.lime} stopOpacity="0.22" />
-              <Stop offset="0.55" stopColor={palette.lime} stopOpacity="0.04" />
+              <Stop offset="0" stopColor={palette.lime} stopOpacity="0.12" />
+              <Stop offset="0.55" stopColor={palette.lime} stopOpacity="0.03" />
               <Stop offset="1" stopColor={palette.canvas} stopOpacity="0" />
             </RadialGradient>
           </Defs>
           <Rect width="100%" height="100%" fill={palette.canvas} />
           <Rect width="100%" height="100%" fill="url(#splash-glow)" />
         </Svg>
-      </View>
-
-      <View style={styles.decorRing} />
+      </Animated.View>
 
       <View style={styles.stage}>
-        <Animated.View style={[styles.glowOrb, glowStyle]} />
+        <Animated.View style={[styles.outerRing, outerRingStyle]} />
+        <Animated.View style={[styles.innerRing, innerRingStyle]} />
 
-        <Animated.View style={[styles.pulseRing, pulseRingStyle]} />
+        {/*
+          İşaret hareketsiz ve giriş animasyonsuz, bilerek. Native splash
+          (`splash-icon.png`) aynı işareti aynı ölçüde (100pt) ve aynı konumda
+          zaten gösteriyor. Buraya giriş animasyonu ya da transform koyarsak
+          işaret bir kez kaybolup yeniden belirir; kullanıcı iki ayrı ekran
+          görür. Hareketsiz bırakınca native'den JS'e geçiş görünmez olur.
 
-        <Animated.View
-          entering={enterFade(420, 60)}
-          style={styles.innerRing}
-        />
+          Ölçüyü değiştirirsen splash görselini de yeniden üret (bkz.
+          assets/logo-source/render.py), yoksa geçiş sıçrar.
+        */}
+        <SportnerMark size={100} />
 
-        <Animated.View
-          entering={
-            reducedMotion
-              ? enterFade(520)
-              : FadeInUp.duration(520).springify().damping(16)
-          }
-          style={styles.logoMark}
-        >
-          <Text style={styles.logoLetter}>S</Text>
-        </Animated.View>
-
-        <Animated.View style={[styles.orbitLayer, orbitStyle]}>
-          {SPORT_CHIPS.map((chip, index) => {
-            return (
-              <SplashSportChip
-                key={chip.label}
-                chip={chip}
-                index={index}
-                orbit={orbit}
-                reducedMotion={reducedMotion}
-              />
-            );
-          })}
-        </Animated.View>
-
-        <Animated.View
-          entering={
-            reducedMotion
-              ? enterFade(480, 220)
-              : FadeInUp.duration(480).delay(220)
-          }
-          style={styles.brandRow}
-        >
-          <View style={styles.brandDot} />
-          <Text style={styles.brandWord}>Sportner</Text>
+        <Animated.View style={[styles.brandRow, glowLayerStyle]}>
+          <Text style={styles.brandWord}>SPORTNER</Text>
         </Animated.View>
       </View>
 
-      <Animated.View entering={enterFade(480, 360)} style={styles.footer}>
+      {/*
+        Gecikme HOLD_MS'e bağlı: slogan 180+480 = 660 ms'de tam görünür olur,
+        çıkış 1100 ms'de başlar. Gecikmeyi büyütürsen slogan daha belirirken
+        ekran kapanmaya başlar.
+      */}
+      <Animated.View entering={enterFade(480, 180)} style={styles.footer}>
         <Text style={styles.tagline}>{t("splash.tagline")}</Text>
-        <View style={styles.footerRule} />
-        <Text style={styles.footerHint}>{t("splash.footerHint")}</Text>
       </Animated.View>
     </Animated.View>
   );
@@ -340,130 +220,66 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: themeColors.background.primary,
-    alignItems: "center",
-    justifyContent: "center",
   },
-  decorRing: {
-    position: "absolute",
-    top: "18%",
-    right: -72,
-    width: 208,
-    height: 208,
-    borderRadius: 999,
-    borderWidth: 28,
-    borderColor: `${themeColors.brand.primary}24`,
-  },
+  // Merkez ekranın üstten %40'ında; stage kare olduğu için yarısı kadar
+  // negatif marj merkezi o çizgiye oturtur.
+  // İşaretin merkezi ekranın TAM ORTASINDA olmak zorunda: expo-splash-screen
+  // native görseli ekran merkezine koyuyor, JS burada başka bir yere koyarsa
+  // perde kalkarken işaret zıplar ve "tek ekran" izlenimi bozulur.
+  // stage kare olduğu için yarısı kadar negatif marj merkezi o çizgiye oturtur.
   stage: {
-    width: 300,
-    height: 300,
+    position: "absolute",
+    top: "50%",
+    marginTop: -132,
+    alignSelf: "center",
+    width: 264,
+    height: 264,
     alignItems: "center",
     justifyContent: "center",
   },
-  glowOrb: {
+  outerRing: {
     position: "absolute",
-    width: 248,
-    height: 248,
+    width: 264,
+    height: 264,
     borderRadius: 999,
-    backgroundColor: themeColors.brand.primary,
-  },
-  pulseRing: {
-    position: "absolute",
-    width: 220,
-    height: 220,
-    borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: `${themeColors.brand.primary}66`,
+    borderWidth: 1,
+    borderColor: `${themeColors.brand.primary}12`,
   },
   innerRing: {
     position: "absolute",
-    width: 168,
-    height: 168,
+    width: 192,
+    height: 192,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: `${themeColors.brand.primary}22`,
+    borderColor: `${themeColors.brand.primary}21`,
   },
-  logoMark: {
-    width: 96,
-    height: 96,
-    borderRadius: 30,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: `${themeColors.brand.primary}55`,
-    backgroundColor: `${themeColors.brand.primary}18`,
-  },
-  logoLetter: {
-    fontFamily: fonts.display,
-    fontSize: 54,
-    lineHeight: 64,
-    includeFontPadding: false,
-    textAlign: "center",
-    color: themeColors.brand.primary,
-  },
-  orbitLayer: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  chipAnchor: {
-    position: "absolute",
-  },
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-    backgroundColor: `${palette.surface}f2`,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  chipLabel: {
-    fontFamily: fonts.body,
-    fontSize: 12,
-    color: themeColors.text.primary,
-  },
+  // Merkezden 160pt aşağıda: 132 (stage yarısı) + 160 - 14 (satır yarısı).
   brandRow: {
     position: "absolute",
-    bottom: -8,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  brandDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 999,
-    backgroundColor: themeColors.brand.primary,
+    top: 278,
+    height: 28,
+    justifyContent: "center",
   },
   brandWord: {
     fontFamily: fonts.display,
-    fontSize: 20,
-    letterSpacing: -0.2,
-    color: "rgba(244,246,242,0.88)",
+    fontSize: 16,
+    // Kelime artık büyük harf: negatif aralıkla harfler birbirine giriyordu.
+    // Geniş aralık hem okunurluğu hem işaretin altındaki duruşu toparlıyor.
+    letterSpacing: 7,
+    // letterSpacing son harfin de arkasına boşluk koyuyor, bu yüzden ortalanmış
+    // kelime 3,5pt sola kayık görünüyor. Soldan eşit boşluk dengeyi geri veriyor.
+    paddingLeft: 7,
+    color: `${themeColors.text.primary}E0`,
   },
   footer: {
     position: "absolute",
     bottom: 56,
-    alignItems: "center",
-    gap: 10,
+    alignSelf: "center",
   },
   tagline: {
     fontFamily: fonts.displaySemiBold,
     fontSize: 22,
     color: themeColors.text.primary,
     letterSpacing: 0.2,
-  },
-  footerRule: {
-    width: 28,
-    height: 2,
-    borderRadius: 999,
-    backgroundColor: themeColors.brand.primary,
-  },
-  footerHint: {
-    fontFamily: fonts.body,
-    fontSize: 13,
-    color: themeColors.text.secondary,
   },
 });

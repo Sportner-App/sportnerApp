@@ -67,9 +67,19 @@ export default function RootLayout() {
   }, [error]);
 
   useEffect(() => {
-    if (loaded) {
-      void SplashScreen.hideAsync();
+    if (!loaded) {
+      return;
     }
+
+    // Native splash bir kare GEÇ kapanıyor: JS açılış ekranı native'inkiyle
+    // birebir aynı kutucuğu aynı yerde çiziyor, ama hideAsync'i hemen
+    // çağırırsak JS daha boyanmadan native perde kalkabiliyor ve arada bir
+    // karelik boş ekran görünüyor. Bir frame beklemek geçişi görünmez yapıyor.
+    const frame = requestAnimationFrame(() => {
+      void SplashScreen.hideAsync();
+    });
+
+    return () => cancelAnimationFrame(frame);
   }, [loaded]);
 
   if (!loaded) {
